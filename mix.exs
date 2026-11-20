@@ -38,9 +38,9 @@ defmodule LLMAgent.MixProject do
       {:req, "~> 0.7"},
       {:jason, "~> 1.4"},
       {:b58, "~> 1.0"},
-      {:ex_edn, github: "imsmith/ex_edn", tag: "v0.1.0"},
+      {:ex_edn, github: "imsmith/ex_edn"},
       {:anemos, github: "imsmith/anemos"},
-      {:comn, github: "imsmith/comn", tag: "v0.6.3"}
+      {:comn, github: "imsmith/comn"}
     ]
   end
 end
