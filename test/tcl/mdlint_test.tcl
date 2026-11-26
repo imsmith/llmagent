@@ -331,6 +331,54 @@ test prd-acceptance {every FR has a Given/when/then criterion; release rows veri
     join $problems "\n"
 } -result {}
 
+# ---------------------------------------------------------------------------
+# ISSUES.md drift entries
+# ---------------------------------------------------------------------------
+
+set issues [file join $root ISSUES.md]
+
+# Split ISSUES.md into entries keyed by ## title; each value is the body.
+proc issue_entries {text} {
+    set entries {}
+    set title ""
+    set body {}
+    foreach line [split $text "\n"] {
+        if {[regexp {^## (.+)$} $line -> t]} {
+            if {$title ne ""} { lappend entries $title [join $body "\n"] }
+            set title $t; set body {}
+        } elseif {$title ne ""} { lappend body $line }
+    }
+    if {$title ne ""} { lappend entries $title [join $body "\n"] }
+    return $entries
+}
+
+test issues-drift {PRD lines cite real ids; entries complete; nothing fixed is refiled; agent loop not filed} -constraints [expr {[file exists $issues] && [regexp {\*\*PRD:\*\*} [slurp $issues]] ? "" : "skipDrift"}] -body {
+    set problems {}
+    set prd_ids [lsort -unique [regexp -all -inline {(?:FR|NFR)-[A-Z0-9-]+[0-9]} [slurp $::prd]]]
+    set fixed_titles {}
+    set entries [issue_entries [slurp $::issues]]
+    foreach {title body} $entries {
+        if {[regexp {\*\*Fixed:\*\*} $body]} { lappend fixed_titles $title }
+    }
+    foreach {title body} $entries {
+        if {![regexp -line {^\*\*PRD:\*\* (.+)$} $body -> ids]} continue
+        foreach id [regexp -all -inline {(?:FR|NFR)-[A-Z0-9-]+[0-9]} $ids] {
+            if {$id ni $prd_ids} { lappend problems "$title cites unknown $id" }
+        }
+        foreach h {"### Symptom" "### Why it matters" "### What should change"} {
+            if {[string first $h $body] < 0} { lappend problems "$title lacks $h" }
+        }
+        if {[regexp {\*\*Filed:\*\* 2026-11-26} $body]} {
+            if {$title in $fixed_titles} { lappend problems "$title refiles a fixed issue" }
+            set sym [section $body Symptom ###]
+            if {[regexp {FR-AGENT-} $ids] && [regexp -nocase {orchestrator} $sym]} {
+                lappend problems "$title files the agent loop's shape as drift"
+            }
+        }
+    }
+    join $problems "\n"
+} -result {}
+
 # tcltest exits 0 even when tests fail; make failure visible to make(1).
 proc ::tcltest::cleanupTestsHook {} {
     if {$::tcltest::numTests(Failed) > 0} { exit 1 }
