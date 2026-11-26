@@ -868,3 +868,45 @@ generate performer and carry a whitelist, not a Policy"), the same rule
 applies to the Policy: deny rules are inherited, allow rules are
 intersected, and the fidelity floor and provenance filter are at least as
 strict as the parent's.
+
+---
+
+## Nine anemos tests expect tuple errors; the locked anemos returns ErrorStruct
+
+**Filed:** 2026-11-26
+**Reported from:** full `mix test` in a fresh worktree after `mix deps.get`
+
+### Symptom
+
+With `deps/anemos` at the locked revision `18a2428` ("removed tag lock on
+comn"), every verb failure reaches a rule as
+`%Comn.Errors.ErrorStruct{code: "anemos.runtime/verb_failed", message:
+"FUNCTION_TEST_DOUBLE::double failed: :unknown_tool"}`. Nine tests in
+`test/llmagent/anemos_test.exs` and `test/llmagent/anemos/events_test.exs`
+still match the bare tuples `{:unknown_tool, name}`, `{:tool_crashed, mod}`
+and friends:
+
+```text
+Result: 699/708 passed (130/130 doctests, 569/578 tests)
+Failed: 9 tests
+```
+
+The checkout in `~/github/llmagent` passes because its `deps/anemos` was
+compiled before the anemos change; a fresh fetch at the same lock reproduces
+the failure. `lib/` is not involved: the branch that found this changed only
+documentation.
+
+### Why it matters
+
+The suite is red on every clean clone, which hides any new failure. The
+PRD's FR-INTRO-3 says a tool failure returns to the rule as an error without
+harming the dispatcher; the behaviour still holds, only its shape changed,
+so this is a test-contract break, not a requirement break.
+
+### What should change
+
+Decide which shape is the contract. If anemos's ErrorStruct is, the nine
+assertions match on `code: "anemos.runtime/verb_failed"` and the original
+reason in `message`. If the tuples are, `LLMAgent.Anemos.Tools` unwraps the
+struct at the attachment boundary. Either way, pin the decision in the
+anemos-verbs spec's Rulings section.
