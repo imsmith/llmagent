@@ -46,7 +46,7 @@ Failure modes the spec implies but no single document check would catch, most li
 
 **Interfaces:**
 
-- Produces: `tclsh scripts/mdlint.tcl <file>...` exits 0 when clean, 1 otherwise, printing `<file>:<line>: <RULE> <message>` per violation. Rules: MD040, MD031, MD032, MD024, plus `FRONTMATTER` (file begins with `---`) and `BOXDRAW` (any of `═ ─ │ ┌ ┐ └ ┘ ├ ┤ ┬ ┴ ┼`).
+- Produces: `tclsh scripts/mdlint.tcl <file>...` exits 0 when clean, 1 otherwise, printing `<file>:<line>: <RULE> <message>` per violation. Rules: MD040, MD031, MD032, MD024, plus `FRONTMATTER` (file begins with `---`) and `BOXDRAW` (any character in the U+2500 to U+257F block).
 
 - [ ] **Step 1: Write the failing test**
 

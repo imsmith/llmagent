@@ -2,7 +2,7 @@ VERSION ?= 0.3.0
 REGISTRY ?= ghcr.io/imsmith
 IMAGE := $(REGISTRY)/llmagent
 
-.PHONY: build test test-ex test-tcl release docker-build docker-push docker-run clean
+.PHONY: build test test-ex test-tcl lint-md release docker-build docker-push docker-run clean
 
 build:
 	mix deps.get && mix compile
@@ -16,6 +16,11 @@ test-ex:
 test-tcl:
 	tclsh test/tcl/bin_watch_test.tcl
 	tclsh test/tcl/avahi_llama_test.tcl
+	tclsh test/tcl/mdlint_test.tcl
+
+# House markdown rules; see scripts/mdlint.tcl.
+lint-md:
+	tclsh scripts/mdlint.tcl arch/mrd.md arch/prd.md ISSUES.md docs/superpowers/specs/2026-11-26-retroactive-mrd-prd-design.md
 
 release:
 	MIX_ENV=prod mix release llmagent
