@@ -175,6 +175,44 @@ test prd-skeleton {headings in order, vocabulary complete, forbidden words quara
     join $problems "\n"
 } -result {}
 
+# ---------------------------------------------------------------------------
+# arch/mrd.md
+# ---------------------------------------------------------------------------
+
+set mrd [file join $root arch mrd.md]
+set mrd_sections {"Product Concept" "Market Problem" "Target Market" "Product Requirements"
+    "Differentiation" "Success Metrics" "Release Plan" "Sources"}
+
+# Parse a 4-column Sources table (Claim | Source | Date | Speaker) into dicts.
+proc sources_rows {text} {
+    set rows {}
+    foreach line [split [section $text Sources] "\n"] {
+        if {![regexp {^\| (.+?) \| (.+?) \| (.+?) \| (.+?) \|$} $line -> claim src date sp]} continue
+        if {$claim eq "Claim" || [string match "---*" $claim]} continue
+        lappend rows [dict create claim $claim source [string trim $src "`"] date $date speaker $sp]
+    }
+    return $rows
+}
+
+test mrd-shape {sections in order, sources real, no model claim in requirements} -constraints [expr {[file exists $mrd] ? "" : "skipMrd"}] -body {
+    set text [slurp $::mrd]
+    set problems {}
+    if {[join [h2_list $text] |] ne [join $::mrd_sections |]} { lappend problems "headings: [h2_list $text]" }
+    set rows [sources_rows $text]
+    if {[llength $rows] < 12} { lappend problems "only [llength $rows] source rows" }
+    set reqs [section $text "Product Requirements"]
+    foreach r $rows {
+        if {![source_exists [dict get $r source]]} { lappend problems "no such source [dict get $r source]" }
+        if {[dict get $r speaker] eq "model" && [string first "\[[dict get $r claim]" $reqs] >= 0} {
+            lappend problems "model claim cited in Product Requirements: [dict get $r claim]"
+        }
+    }
+    set tm [section $text "Target Market"]
+    if {![regexp {\m100\M} $tm] || ![regexp {10,?000} $tm]} { lappend problems "target market lacks the 100 / 10000 ceiling" }
+    if {[string first "### What llmagent is not" [section $text Differentiation]] < 0} { lappend problems "no 'What llmagent is not'" }
+    join $problems "\n"
+} -result {}
+
 # tcltest exits 0 even when tests fail; make failure visible to make(1).
 proc ::tcltest::cleanupTestsHook {} {
     if {$::tcltest::numTests(Failed) > 0} { exit 1 }
