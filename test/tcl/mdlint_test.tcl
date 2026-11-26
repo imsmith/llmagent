@@ -125,4 +125,44 @@ test source-extract-shape {extract blocks are complete, cited, and mostly Ian} -
     join $problems "\n"
 } -result {}
 
+# ---------------------------------------------------------------------------
+# arch/prd.md
+# ---------------------------------------------------------------------------
+
+set prd [file join $root arch prd.md]
+set prd_sections {"Executive Summary" "Vocabulary" "Product Goals" "Functional Requirements"
+    "Non-Functional Requirements" "Data Models" "Action Models" "Acceptance Criteria"
+    "Open Questions" "Release Plan" "Sources"}
+set vocab_terms {Job Orchestrator Plan Scheduler Task Performer Tool Ad Kind Binding
+    Policy Dispatcher Turn Codec Event "Tuple space" Agent Hub}
+set forbidden_words {assistant copilot "prompt engineering" agentic}
+
+# Return the body text of a ## section (up to the next ##), or "" if absent.
+proc section {text name} {
+    set re "(?n)^## [string map {( \\( ) \\)} $name]\n(.*?)(?=^## |\\z)"
+    if {[regexp -- $re $text -> body]} { return $body }
+    return ""
+}
+proc h2_list {text} {
+    set out {}
+    foreach {_ h} [regexp -all -inline -line {^## (.+)$} $text] { lappend out $h }
+    return $out
+}
+
+test prd-skeleton {headings in order, vocabulary complete, forbidden words quarantined} -constraints [expr {[file exists $prd] ? "" : "skipPrd"}] -body {
+    set text [slurp $::prd]
+    set problems {}
+    if {[h2_list $text] ne $::prd_sections} { lappend problems "headings: [h2_list $text]" }
+    set vocab [section $text Vocabulary]
+    foreach t $::vocab_terms {
+        if {[string first "**$t**" $vocab] < 0} { lappend problems "vocabulary lacks $t" }
+    }
+    regexp {(?n)^### Words we do not use\n(.*?)(?=^#|\z)} $vocab -> quarantine
+    set rest [string map [list $quarantine ""] $text]
+    foreach w $::forbidden_words {
+        if {[regexp -nocase -- "\\m$w" $rest]} { lappend problems "forbidden word outside quarantine: $w" }
+    }
+    join $problems "\n"
+} -result {}
+
 cleanupTests
