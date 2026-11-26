@@ -90,6 +90,7 @@ in their `os_alive?/1` helpers; fix all three or extract one.
 ## Two `blast_radius` shapes coexist repo-wide
 
 **Filed:** 2026-08-05
+**PRD:** FR-SUB-1
 **Reported from:** whole-branch review of the `:exec` binding adapter
 
 ### Symptom
@@ -134,6 +135,7 @@ per-action map is expressible as a per-action override alongside it.
 ## `Tools.Agent`'s `ad/0` declares actions its `perform/2` does not implement
 
 **Filed:** 2026-08-05
+**PRD:** FR-PERF-1
 **Reported from:** whole-branch review of the `:exec` binding adapter
 
 ### Symptom
@@ -724,3 +726,187 @@ README's diagram, tools table, supervision tree, and test-count line now say
 not touched — this task's scope was `README.md` and `ISSUES.md` only. The
 stale "not implemented" claims and the "migrations in progress" wording in
 that file still stand and still need the rewording described above.
+
+---
+
+## MCP tools register with the legacy registry, not Discovery
+
+**Filed:** 2026-11-26
+**PRD:** FR-PERF-3, FR-SUB-8
+**Reported from:** PRD drift pass
+
+### Symptom
+
+`LLMAgent.MCP.Connection` registers each discovered MCP tool with the
+pre-substrate registry:
+
+```elixir
+# lib/llmagent/mcp/connection.ex
+Enum.each(entries, fn {atom, _} -> Tools.register(atom, ToolProxy) end)
+```
+
+No `%ToolAd{}` is produced and nothing reaches `LLMAgent.Tools.Discovery`.
+An MCP tool is therefore invisible to a Discovery query, to a rules runtime
+attached through `LLMAgent.Anemos`, and to `describe/1`. It is reachable only
+through the agent loop's legacy fallback:
+
+```elixir
+# lib/LLMAgent.ex, dispatch_tool/4
+{:error, %ErrorStruct{reason: "dispatch_failed"}} ->
+  # Discovery returned :not_found — fall back to legacy Tools registry.
+  legacy_dispatch(tool, action, args)
+```
+
+`legacy_dispatch/3` calls `tool_module.perform/2` directly. It does not pass
+`LLMAgent.Tool.Dispatcher`, so no `%Policy{}` is consulted and no dispatcher
+telemetry is emitted for the call.
+
+### Why it matters
+
+FR-PERF-3 says an MCP connection's tools are registered with Discovery on
+connect and removed on disconnect. FR-SUB-8 says the Dispatcher is the single
+trust and observability choke point with no bypass. The fallback is a bypass:
+an MCP tool named in `allowed_tools` is called with no Policy decision and no
+Event from the Dispatcher. The 2026-04-10 MCP spec predates the substrate and
+chose this path deliberately; the 2026-05-03 discovery spec said the legacy
+path goes when the last tool migrates. MCP is the last tool.
+
+### What should change
+
+`Connection` builds one `%ToolAd{}` per MCP tool (coordinate under the
+server's namespace, kind `:action` at minimum, binding `{:mcp, {server_ref,
+tool_name}}`, fidelity `:authoritative`, lease `:permanent`) and registers it
+with `Discovery`; `disconnect/1` removes them. The `:mcp` binding adapter the
+discovery spec names in §4.2 routes through `ToolProxy`. Once that lands,
+`legacy_dispatch/3` and `LLMAgent.Tools` have no remaining callers and go,
+closing the Open Question 8 row of the PRD's Release Plan.
+
+---
+
+## Agents pin a generate performer and carry a whitelist, not a Policy
+
+**Filed:** 2026-11-26
+**PRD:** FR-PERF-5, FR-AGENT-1
+**Reported from:** PRD drift pass
+
+### Symptom
+
+Agent state in `lib/LLMAgent.ex` is:
+
+```elixir
+name:, role:, model:, api_host:, llm_client:, memory:, history:,
+parent:, allowed_tools:, parent_ref:
+```
+
+Two things disagree with the PRD's `AgentState` sketch.
+
+The generate performer is `api_host` plus `llm_client`, fixed at start from
+`opts` or application config (`@default_api_host`). The agent never resolves
+a `compute.llm.chat` Ad from Discovery, so the mDNS shim's work is unused by
+agents. This extends the entry "mDNS-discovered endpoints are write-only when
+`llmagent` runs standalone", whose partial resolution of 2026-10-02 gave the
+hub `Dispatcher.generate` but left the agent loop on its pinned host.
+
+Authority is `allowed_tools :: [atom] | :all`. On every tool call,
+`dispatch_tool/4` converts it with `allowed_tools_to_policy/1` and
+`Policy.from_legacy_or_struct/1` into a `%Policy{}`. The Policy is derived,
+per call, from a whitelist; it is not the agent's own state, cannot carry
+deny rules, a fidelity floor, or a provenance filter, and `:all` becomes
+`allow: ["*"]`.
+
+### Why it matters
+
+FR-PERF-5 says an LLM endpoint is a generate performer discovered on the
+network and never pinned in configuration. FR-AGENT-1 says an Agent holds a
+Policy and dispatches under it. Because the Policy is rebuilt from a
+coordinate whitelist on each call, a parent's fidelity and provenance limits
+never exist to pass on, which is the authority floor the MRD requires to come
+first. (Whether a child's whitelist is even narrowed is the next entry.)
+
+### What should change
+
+Agent state carries `policy: %Policy{}` and `performer: coordinate`. Start
+options accept a `%Policy{}` directly and `allowed_tools` becomes a
+deprecated convenience that builds one. The generate step resolves the
+performer coordinate through `Dispatcher.generate/4` under the agent's
+Policy, which is the path the hub already takes; `api_host` and `llm_client`
+survive only as the default performer's binding when Discovery has no
+generate Ad. Spawning intersects the child's requested Policy with the
+parent's, never widening (FR-AGENT-4).
+
+---
+
+## Spawn gives a child exactly the tools it asks for
+
+**Filed:** 2026-11-26
+**PRD:** FR-AGENT-4
+**Reported from:** PRD drift pass (whole-branch review)
+
+### Symptom
+
+`LLMAgent.Tools.Agent.perform("spawn", ...)` in `lib/tools/agent.ex` starts
+the child with the `tools` list from the spawn arguments as its
+`allowed_tools`. Nothing intersects that list with the parent's
+`allowed_tools`. A root agent restricted to `[:file]` can spawn a child with
+`tools: ["bash", "net"]` and the child gets both.
+
+### Why it matters
+
+FR-AGENT-4 says a child's Loadout is a subset of its parent's and spawning
+never widens it. The 2026-04-11 agent orchestration spec enforces spawn
+depth (a child cannot spawn) but says nothing about narrowing, so this is a
+gap in the design that the PRD closes from the MRD's authority requirement,
+not a regression. Until it is closed, the spawn tool is a privilege
+escalation for any performer that can ask for it.
+
+### What should change
+
+`spawn` computes the child's Loadout as the intersection of the requested
+tools and the parent's, and refuses the spawn, naming the excess, when the
+request asks for more. When agents carry a `%Policy{}` (see "Agents pin a
+generate performer and carry a whitelist, not a Policy"), the same rule
+applies to the Policy: deny rules are inherited, allow rules are
+intersected, and the fidelity floor and provenance filter are at least as
+strict as the parent's.
+
+---
+
+## Nine anemos tests expect tuple errors; the locked anemos returns ErrorStruct
+
+**Filed:** 2026-11-26
+**Reported from:** full `mix test` in a fresh worktree after `mix deps.get`
+
+### Symptom
+
+With `deps/anemos` at the locked revision `18a2428` ("removed tag lock on
+comn"), every verb failure reaches a rule as
+`%Comn.Errors.ErrorStruct{code: "anemos.runtime/verb_failed", message:
+"FUNCTION_TEST_DOUBLE::double failed: :unknown_tool"}`. Nine tests in
+`test/llmagent/anemos_test.exs` and `test/llmagent/anemos/events_test.exs`
+still match the bare tuples `{:unknown_tool, name}`, `{:tool_crashed, mod}`
+and friends:
+
+```text
+Result: 699/708 passed (130/130 doctests, 569/578 tests)
+Failed: 9 tests
+```
+
+The checkout in `~/github/llmagent` passes because its `deps/anemos` was
+compiled before the anemos change; a fresh fetch at the same lock reproduces
+the failure. `lib/` is not involved: the branch that found this changed only
+documentation.
+
+### Why it matters
+
+The suite is red on every clean clone, which hides any new failure. The
+PRD's FR-INTRO-3 says a tool failure returns to the rule as an error without
+harming the dispatcher; the behaviour still holds, only its shape changed,
+so this is a test-contract break, not a requirement break.
+
+### What should change
+
+Decide which shape is the contract. If anemos's ErrorStruct is, the nine
+assertions match on `code: "anemos.runtime/verb_failed"` and the original
+reason in `message`. If the tuples are, `LLMAgent.Anemos.Tools` unwraps the
+struct at the attachment boundary. Either way, pin the decision in the
+anemos-verbs spec's Rulings section.
