@@ -213,6 +213,49 @@ test mrd-shape {sections in order, sources real, no model claim in requirements}
     join $problems "\n"
 } -result {}
 
+set fr_codes {SUB PERF INTRO TURN COORD AGENT EVENT OPS}
+set fr_subsystems {"Tool substrate" "Performers" "Introspection" "Turn and codecs"
+    "Coordination" "Agents" "Events" "Operational"}
+set nfr_heads {Performance Reliability Maintainability Observability Security}
+
+proc h3_list {text} {
+    set out {}
+    foreach {_ h} [regexp -all -inline -line {^### (.+)$} $text] { lappend out $h }
+    return $out
+}
+proc fr_ids {text} { regexp -all -inline {FR-[A-Z]+-[0-9]+} $text }
+
+test prd-requirements {eight subsystems, well-formed contiguous FR ids, five NFR heads} -constraints [expr {[file exists $prd] && [string first "_Pending._" [section [slurp $prd] "Functional Requirements"]] < 0 ? "" : "skipReq"}] -body {
+    set text [slurp $::prd]
+    set problems {}
+    set fr [section $text "Functional Requirements"]
+    if {[join [h3_list $fr] |] ne [join $::fr_subsystems |]} { lappend problems "FR subheadings: [h3_list $fr]" }
+    set defined [regexp -all -inline -line {^- \*\*(FR-[A-Z]+-[0-9]+)\*\* (.*)$} $fr]
+    array set count {}
+    array set seen {}
+    foreach {_ id sentence} $defined {
+        if {![regexp {^FR-(SUB|PERF|INTRO|TURN|COORD|AGENT|EVENT|OPS)-([0-9]+)$} $id -> code n]} { lappend problems "bad id $id"; continue }
+        if {[info exists seen($id)]} { lappend problems "duplicate $id" }
+        set seen($id) 1
+        lappend count($code) $n
+        if {[string first "`" $sentence] >= 0} { lappend problems "$id names code" }
+    }
+    foreach code $::fr_codes {
+        if {![info exists count($code)]} { lappend problems "no FRs for $code"; continue }
+        set ns [lsort -integer $count($code)]
+        if {[llength $ns] < 3} { lappend problems "$code has [llength $ns] FRs" }
+        for {set i 0} {$i < [llength $ns]} {incr i} {
+            if {[lindex $ns $i] != $i + 1} { lappend problems "$code numbering gap at [lindex $ns $i]"; break }
+        }
+    }
+    set nfr [section $text "Non-Functional Requirements"]
+    if {[join [h3_list $nfr] |] ne [join $::nfr_heads |]} { lappend problems "NFR subheadings: [h3_list $nfr]" }
+    foreach h $::nfr_heads {
+        if {![regexp {NFR-[0-9]+} [section $nfr $h ###]]} { lappend problems "no NFR under $h" }
+    }
+    join $problems "\n"
+} -result {}
+
 # tcltest exits 0 even when tests fail; make failure visible to make(1).
 proc ::tcltest::cleanupTestsHook {} {
     if {$::tcltest::numTests(Failed) > 0} { exit 1 }
