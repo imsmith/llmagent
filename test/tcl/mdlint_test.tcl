@@ -138,10 +138,20 @@ set vocab_terms {Job Orchestrator Plan Scheduler Task Performer Tool Ad Kind Bin
 set forbidden_words {assistant copilot "prompt engineering" agentic}
 
 # Return the body text of a ## section (up to the next ##), or "" if absent.
-proc section {text name} {
-    set re "(?n)^## [string map {( \\( ) \\)} $name]\n(.*?)(?=^## |\\z)"
-    if {[regexp -- $re $text -> body]} { return $body }
-    return ""
+# Return the body of a heading section: lines after "<hashes> <name>" up to
+# the next heading of the same or higher level.
+proc section {text name {hashes ##}} {
+    set out {}
+    set in 0
+    set lvl [string length $hashes]
+    foreach line [split $text "\n"] {
+        if {[regexp {^(#+) (.*)$} $line -> h t]} {
+            if {$in && [string length $h] <= $lvl} { break }
+            if {$h eq $hashes && $t eq $name} { set in 1; continue }
+        }
+        if {$in} { lappend out $line }
+    }
+    join $out "\n"
 }
 proc h2_list {text} {
     set out {}
@@ -152,17 +162,21 @@ proc h2_list {text} {
 test prd-skeleton {headings in order, vocabulary complete, forbidden words quarantined} -constraints [expr {[file exists $prd] ? "" : "skipPrd"}] -body {
     set text [slurp $::prd]
     set problems {}
-    if {[h2_list $text] ne $::prd_sections} { lappend problems "headings: [h2_list $text]" }
+    if {[join [h2_list $text] |] ne [join $::prd_sections |]} { lappend problems "headings: [h2_list $text]" }
     set vocab [section $text Vocabulary]
     foreach t $::vocab_terms {
         if {[string first "**$t**" $vocab] < 0} { lappend problems "vocabulary lacks $t" }
     }
-    regexp {(?n)^### Words we do not use\n(.*?)(?=^#|\z)} $vocab -> quarantine
+    set quarantine [section $vocab "Words we do not use" ###]
     set rest [string map [list $quarantine ""] $text]
     foreach w $::forbidden_words {
-        if {[regexp -nocase -- "\\m$w" $rest]} { lappend problems "forbidden word outside quarantine: $w" }
+        if {[regexp -nocase -- "\\y$w\\y" $rest]} { lappend problems "forbidden word outside quarantine: $w" }
     }
     join $problems "\n"
 } -result {}
 
+# tcltest exits 0 even when tests fail; make failure visible to make(1).
+proc ::tcltest::cleanupTestsHook {} {
+    if {$::tcltest::numTests(Failed) > 0} { exit 1 }
+}
 cleanupTests
