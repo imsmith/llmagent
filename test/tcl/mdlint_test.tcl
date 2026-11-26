@@ -69,4 +69,60 @@ test clean-file-passes {a lint-clean file exits 0 with no output} -body {
     lint_text clean.md "# T\n\nIntro.\n\n- a\n- b\n\n```bash\necho hi\n```\n\nDone.\n"
 } -result {0 {}}
 
+# ---------------------------------------------------------------------------
+# Structural checks on the MRD/PRD source extract
+# ---------------------------------------------------------------------------
+
+set vault [file join $::env(HOME) Documents remote.vault.001 src]
+set extract [file join $root docs superpowers plans 2026-11-26-mrd-prd-source-extract.md]
+
+proc slurp {path} {
+    set fh [open $path r]; fconfigure $fh -encoding utf-8
+    set s [read $fh]; close $fh; return $s
+}
+
+# Parse extract blocks into a list of dicts {claim source date speaker supplies}.
+proc extract_blocks {path} {
+    set blocks {}
+    set cur {}
+    foreach line [split [slurp $path] "\n"] {
+        if {[regexp {^### (.+)$} $line -> claim]} {
+            if {[dict size $cur]} { lappend blocks $cur }
+            set cur [dict create claim $claim]
+        } elseif {[regexp {^- (source|date|speaker|supplies): (.+)$} $line -> k v]} {
+            dict set cur $k [string trim $v]
+        }
+    }
+    if {[dict size $cur]} { lappend blocks $cur }
+    return $blocks
+}
+
+proc source_exists {src} {
+    regsub {^GHOST/} $src {003 Technology/90-99/99 conversations with the ghost/} src
+    if {[file exists [file join $::root $src]]} { return 1 }
+    expr {[file exists [file join $::vault $src]]}
+}
+
+test source-extract-shape {extract blocks are complete, cited, and mostly Ian} -constraints [expr {[file exists $extract] ? "" : "skipExtract"}] -body {
+    set blocks [extract_blocks $::extract]
+    set problems {}
+    if {[llength $blocks] < 25} { lappend problems "only [llength $blocks] blocks" }
+    set ian 0
+    foreach b $blocks {
+        foreach k {source date speaker supplies} {
+            if {![dict exists $b $k]} { lappend problems "[dict get $b claim]: missing $k" }
+        }
+        if {[dict exists $b source] && ![source_exists [dict get $b source]]} {
+            lappend problems "[dict get $b claim]: no such source [dict get $b source]"
+        }
+        if {[dict exists $b speaker]} {
+            set sp [dict get $b speaker]
+            if {$sp ni {ian model}} { lappend problems "[dict get $b claim]: speaker $sp" }
+            if {$sp eq "ian"} { incr ian }
+        }
+    }
+    if {$ian < 15} { lappend problems "only $ian ian blocks" }
+    join $problems "\n"
+} -result {}
+
 cleanupTests
