@@ -11,19 +11,18 @@ elaboration that Ian did not reject, and are never cited as requirements.
 ## Product Concept
 
 llmagent is the runtime half of a personal software factory. The factory
-converts intent into running systems with minimal human ceremony: a design
-studio captures intent and gives it structure, a simulation lab proves it,
+converts intent into running systems: a design studio captures intent and gives it structure, a simulation lab proves it,
 an immutable intermediate representation freezes it, and generators emit
 code, configuration, schema, and documentation from that representation
 [Departments: design studio, simulation lab, IR, generation, packaging,
-2026-01-02]. llmagent is the part that schedules and supervises the
+  2026-01-02]. llmagent is the part that schedules and supervises the
 performers that do the factory's work. LLMs are among those performers. They
 are not the factory, and they are not in charge of it.
 
 The factory's raw material is intent in machine-readable forms: YANG for data
 models, coloured Petri nets for action models, Gherkin for acceptance tests,
 edn where others use JSON [Formats: edn, YANG, coloured Petri nets,
-2026-06-29]. Specifications are produced first, code is generated to them,
+  2026-06-29]. Specifications are produced first, code is generated to them,
 and tools are materialized into the framework from them [The pipeline:
 specify, generate, materialize into the framework, 2026-06-29]. The
 specifications are themselves factory artifacts, produced independently of
@@ -53,7 +52,7 @@ built for decades [It is just a loop with listeners; we have done this for
 decades, 2026-06-29]. Even the authority problem, who may do what on whose
 behalf, has centuries of worked doctrine behind it that the vendors are
 re-inventing under shareholder constraints [Vendors chose bad software; the
-authority problem was already solved, 2026-06-29].
+authority problem was already solved, 2026-01-02].
 
 **Engineering has moved into markdown.** Prompt, context, harness, and agent
 engineering have replaced whiteboards, programming languages, and test
@@ -62,12 +61,12 @@ suites with hand-written instructions and brittle behavioral contracts
 No tool treats data models, action models, diagrams as code, and acceptance
 tests as the artifacts of design and the inputs to the build, so every
 release forces a re-calibration [Every tool release forces a re-calibration,
-2026-06-16]. Hosted frameworks do not follow a specification as well, or as
+  2026-06-16]. Hosted frameworks do not follow a specification as well, or as
 intuitively, as the work requires [Hosted frameworks do not follow
 specifications, 2026-06-29]. After two years of working every piece of this
 problem in conversation, no tool exists to build it without first building a
 factory from scratch [No tools exist to build this without a factory from
-scratch, 2026-06-29].
+scratch, 2026-01-02].
 
 llmagent is that factory's runtime, built because nothing else would be.
 
@@ -78,12 +77,12 @@ that, distribute and federate, because interoperability is infrastructural
 [A personal factory that converts ideas to reality, 2026-01-02]. Scale is an
 anti-pattern; self-similarity is the only way to grow, and it costs control
 at a rate inverse to growth [Scale is an anti-pattern; self-similarity is
-how you grow, 2026-06-29].
+how you grow, 2026-01-02].
 
 The primary user wants an e-butler: an hour of conversation, then dispatch
 the factory to build the idea as personal, production software safe enough to
 live on the internet [The want: an e-butler that dispatches the factory,
-2026-06-29]. The archetype is the Victorian gentleman who sends his man
+  2026-01-02]. The archetype is the Victorian gentleman who sends his man
 around to settle the accounts [Archetype: send my man around to settle the
 accounts, 2026-01-02]. The near motive is independence: foundations for
 local LLMs that keep working when the vendors turn on their customers
@@ -106,21 +105,29 @@ PRD turns each into numbered requirements.
   [Take advertisements at face value; Postel at the edge, 2026-05-19].
 - **Authority is explicit and bounded.** Before role or mission, something
   sets the floor and ceiling of what an actor may do at all [Authority has a
-  floor and a ceiling before rank or role, 2026-06-29]. That is a policy,
+  floor and a ceiling before rank or role, 2026-01-02]. That is a policy,
   enforced by the runtime, not a prompt [Guardrails, not prompts,
-  2026-06-29]. Agents perform jobs constrained by policy within context, so
+  2026-01-02]. Agents perform jobs constrained by policy within context, so
   they must be able to perform tasks, follow rules, and use affordances
   [Agents perform jobs under policy, within context, 2026-03-21].
 - **Everything is a procedure.** Doctrine is the baseline that makes
   improvisation possible, not a ceiling on it [Doctrine as the baseline, not
-  the ceiling, 2026-06-29]. Reliable systems are how humans become reliable,
+  the ceiling, 2026-01-02]. Reliable systems are how humans become reliable,
   not the reverse [Reliable systems make better humans, not the reverse,
-  2026-06-29].
+  2026-01-02].
 - **Known patterns, not novelty.** The pieces are a capability kernel, let
   it crash, authority bound to identity and time, supervisor and actor,
   legible boring failures, and tests over principles. None of it is new
   [Known patterns: capability kernel, let it crash, zero trust, BDD,
-  2026-06-29].
+  2026-01-02].
+- **Inspectable.** Failures are legible and boring, which is observable
+  systems 101 [Legible, boring failures are observable systems 101,
+  2026-01-02]; every action is a recorded fact an auditor can read back
+  [Known patterns: capability kernel, let it crash, zero trust, BDD,
+  2026-01-02].
+- **Supervised.** Failure is isolated and restarted, not reasoned about: let
+  it crash, supervisor and actor [Known patterns: capability kernel, let it
+  crash, zero trust, BDD, 2026-01-02].
 - **Local and private.** The runtime calls local, private, paid-for model
   servers, and work is prompted with tests so that it runs until the tests
   pass [Local, private, paid-for model servers; prompted with tests,
@@ -147,7 +154,7 @@ with determinate results, better than the LLM at what it does; the LLM rides
 along and gets value from it [A tool is a definite actor; the LLM rides
 along, 2026-05-19]. Because LLMs are non-deterministic by construction, the
 runtime must know when not to use one [Know when not to use the LLM,
-2026-05-19].
+  2026-05-19].
 
 **Swarms, not super-agents.** An agent supervises sub-agents and holds one
 tool at a time [Swarms of one-tool agents, not super-agents, 2026-05-19].
@@ -156,9 +163,25 @@ tool at a time [Swarms of one-tool agents, not super-agents, 2026-05-19].
 game than not: actors, resources, rules, loops, schedulers, telemetry,
 replay [A dark factory is a stateful simulation, ECS-shaped, 2026-06-16].
 
+**Deny by default, as data.** Authority is a Policy the runtime enforces
+before any call: deny rules win, nothing unlisted is allowed, and the Policy
+is inspectable data rather than prose in a prompt [Guardrails, not prompts,
+2026-01-02].
+
+**Discovery over configuration.** Tools and model endpoints announce
+themselves and are found; nothing is pinned by hand [Tools register their
+abilities: a data model and an action model, 2026-06-29].
+
+**Events as the record.** Every action is an Event on a bus and in a durable
+log; the log, not a transcript, is what happened, and a rule can react to any
+of it or replay it [Every action is both a trigger and a target, 2026-07-15]
+[Rule and policy execution must be observable and replayable, 2026-07-15].
+Both are the model's elaboration of the dark-factory frame [A dark factory is
+a stateful simulation, ECS-shaped, 2026-06-16].
+
 **BEAM.** The languages that permanently solve problems are LISP, C, Erlang
 and Elixir, and Tcl [Why BEAM: the languages that permanently solve problems,
-2026-01-12]. Supervision, let-it-crash, and message passing are the runtime
+  2026-01-12]. Supervision, let-it-crash, and message passing are the runtime
 model, not a library bolted onto one.
 
 ### What llmagent is not
@@ -193,11 +216,11 @@ copied from `arch/Remaining gaps, roughly ordered by impact.md`.
 
 | Item | Owner | Status |
 | --- | --- | --- |
-| Tool substrate: ads, kinds, bindings, policy, dispatcher, discovery | llmagent | Done |
+| Tool substrate: ads, kinds, bindings, policy, dispatcher, discovery | llmagent | Done, drift open (ISSUES.md) |
 | Coordination: tuple space | llmagent | Done |
-| Agents: supervised loops, loadouts, history | llmagent | Done |
-| External performers: MCP client, exec binding adapter | llmagent | Done |
-| Discovery shims: mDNS LLM endpoints, local commands | llmagent | Done |
+| Agents: supervised loops, loadouts, history | llmagent | Done, drift open (ISSUES.md) |
+| External performers: MCP client, exec binding adapter | llmagent | Done, drift open (ISSUES.md) |
+| Discovery shims: mDNS LLM endpoints, local commands | llmagent | Done, drift open (ISSUES.md) |
 | Introspection verbs: look, recon, choices, describe | llmagent | Done |
 | Hub sub-project 1, substrate half: turn, codecs, streaming generate | llmagent | Done |
 | Hub sub-project 1, hub half: routes, router, turn log, service | agento | Code merged; service not installed |
@@ -228,21 +251,22 @@ quotations are in
 | It is just a loop with listeners; we have done this for decades | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
 | Engineering has moved into markdown and lost its good parts | `GHOST/Agentic Engineering Frustrations.md` | 2026-06-16 | ian |
 | Every tool release forces a re-calibration | `GHOST/Agentic Engineering Frustrations.md` | 2026-06-16 | ian |
-| No tools exist to build this without a factory from scratch | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
-| Vendors chose bad software; the authority problem was already solved | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
+| No tools exist to build this without a factory from scratch | `GHOST/Daemon vs Agent.md` | 2026-01-02 | ian |
+| Vendors chose bad software; the authority problem was already solved | `GHOST/Daemon vs Agent.md` | 2026-01-02 | ian |
 | Hosted frameworks do not follow specifications | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
 | Vendor tool-calling APIs are RMI in disguise | `arch/2026-05-19-orchestration-and-the-role-of-llms.md` | 2026-05-19 | ian |
 | Foundations for local LLMs before the vendors enshittify | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
-| The want: an e-butler that dispatches the factory | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
+| The want: an e-butler that dispatches the factory | `GHOST/Daemon vs Agent.md` | 2026-01-02 | ian |
 | Archetype: send my man around to settle the accounts | `GHOST/Daemon vs Agent.md` | 2026-01-02 | ian |
-| Scale is an anti-pattern; self-similarity is how you grow | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
+| Scale is an anti-pattern; self-similarity is how you grow | `GHOST/Daemon vs Agent.md` | 2026-01-02 | ian |
 | Tools register their abilities: a data model and an action model | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
 | Formats: edn, YANG, coloured Petri nets | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
-| Doctrine as the baseline, not the ceiling | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
-| Reliable systems make better humans, not the reverse | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
-| Authority has a floor and a ceiling before rank or role | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
-| Guardrails, not prompts | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
-| Known patterns: capability kernel, let it crash, zero trust, BDD | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
+| Doctrine as the baseline, not the ceiling | `GHOST/Daemon vs Agent.md` | 2026-01-02 | ian |
+| Reliable systems make better humans, not the reverse | `GHOST/Daemon vs Agent.md` | 2026-01-02 | ian |
+| Authority has a floor and a ceiling before rank or role | `GHOST/Daemon vs Agent.md` | 2026-01-02 | ian |
+| Guardrails, not prompts | `GHOST/Daemon vs Agent.md` | 2026-01-02 | ian |
+| Known patterns: capability kernel, let it crash, zero trust, BDD | `GHOST/Daemon vs Agent.md` | 2026-01-02 | ian |
+| Legible, boring failures are observable systems 101 | `GHOST/Daemon vs Agent.md` | 2026-01-02 | ian |
 | Agents perform jobs under policy, within context | `arch/jobs are to tasks as policy is to rules.md` | 2026-03-21 | ian |
 | Local, private, paid-for model servers; prompted with tests | `GHOST/Elixir and LLMs.md` | 2026-01-12 | ian |
 | The bootstrap: let the framework chew on problems without me | `GHOST/Why open source hasn't solved agent framework problems.md` | 2026-06-29 | ian |
@@ -255,6 +279,8 @@ quotations are in
 | Agent versus daemon: the LLM is the only difference | `GHOST/Daemon vs Agent.md` | 2026-01-02 | ian |
 | Why BEAM: the languages that permanently solve problems | `GHOST/Elixir and LLMs.md` | 2026-01-12 | ian |
 | A dark factory is a stateful simulation, ECS-shaped | `GHOST/Agentic Dark Factory ECS.md` | 2026-06-16 | ian |
+| Every action is both a trigger and a target | `000 Zettelkasten/20260715151803 Event-Driven Automation for Agentic Factories.md` | 2026-07-15 | model |
+| Rule and policy execution must be observable and replayable | `000 Zettelkasten/20260715151808 Explicit Systems for Rule and Policy Execution.md` | 2026-07-15 | model |
 | Success is boring | `GHOST/Elixir and LLMs.md` | 2026-01-12 | ian |
 | Take the tedium out of the foreground | `GHOST/Agentic Engineering Frustrations.md` | 2026-06-16 | ian |
 | Nothing asked for should be un-modeled | `GHOST/Agentic Engineering Frustrations.md` | 2026-06-16 | ian |

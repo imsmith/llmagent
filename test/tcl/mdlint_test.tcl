@@ -65,6 +65,10 @@ test boxdraw-forbidden {unicode box drawing is BOXDRAW} -body {
     rule_of box.md "# T\n\n───\n" BOXDRAW
 } -result 1
 
+test md032-continuation-end {a heading right after a list continuation line is MD032} -body {
+    rule_of md032c.md "# T\n\n- a\n  more a\n## H\n\nx\n" MD032
+} -result 1
+
 test clean-file-passes {a lint-clean file exits 0 with no output} -body {
     lint_text clean.md "# T\n\nIntro.\n\n- a\n- b\n\n```bash\necho hi\n```\n\nDone.\n"
 } -result {0 {}}
@@ -91,10 +95,38 @@ proc extract_blocks {path} {
             set cur [dict create claim $claim]
         } elseif {[regexp {^- (source|date|speaker|supplies): (.+)$} $line -> k v]} {
             dict set cur $k [string trim $v]
+        } elseif {[regexp {^> ?(.*)$} $line -> q] && [dict size $cur]} {
+            dict append cur quote " $q"
         }
     }
     if {[dict size $cur]} { lappend blocks $cur }
     return $blocks
+}
+
+# Normalise prose for quote matching: drop markdown decoration, collapse
+# whitespace, straighten quotes, lowercase.
+proc norm {s} {
+    set s [string map [list "\u2019" ' "\u2018" ' "\u201c" \" "\u201d" \" "\u2014" -- "\u2192" -> "**" "" "`" "" "_" "" "> " "" "\[\[" "" "\]\]" ""] $s]
+    regsub -all {\s+} $s " " s
+    string tolower [string trim $s]
+}
+
+proc resolve_source {src} {
+    regsub {^GHOST/} $src {003 Technology/90-99/99 conversations with the ghost/} src
+    if {[file exists [file join $::root $src]]} { return [file join $::root $src] }
+    if {[file exists [file join $::vault $src]]} { return [file join $::vault $src] }
+    return ""
+}
+
+# Every "..."-separated fragment of the block's quote must occur in its source.
+proc quote_in_source {quote path} {
+    set text [norm [slurp $path]]
+    foreach frag [split [string map {"..." "\u0000"} $quote] "\u0000"] {
+        set frag [norm $frag]
+        if {$frag eq ""} continue
+        if {[string first $frag $text] < 0} { return 0 }
+    }
+    return 1
 }
 
 proc source_exists {src} {
@@ -114,6 +146,11 @@ test source-extract-shape {extract blocks are complete, cited, and mostly Ian} -
         }
         if {[dict exists $b source] && ![source_exists [dict get $b source]]} {
             lappend problems "[dict get $b claim]: no such source [dict get $b source]"
+        } elseif {[dict exists $b source] && [dict exists $b quote]} {
+            set path [resolve_source [dict get $b source]]
+            if {![quote_in_source [dict get $b quote] $path]} {
+                lappend problems "[dict get $b claim]: quote not found in [dict get $b source]"
+            }
         }
         if {[dict exists $b speaker]} {
             set sp [dict get $b speaker]
@@ -124,6 +161,27 @@ test source-extract-shape {extract blocks are complete, cited, and mostly Ian} -
     if {$ian < 15} { lappend problems "only $ian ian blocks" }
     join $problems "\n"
 } -result {}
+
+# ---------------------------------------------------------------------------
+# ISSUES.md drift entries
+# ---------------------------------------------------------------------------
+
+set issues [file join $root ISSUES.md]
+
+# Split ISSUES.md into entries keyed by ## title; each value is the body.
+proc issue_entries {text} {
+    set entries {}
+    set title ""
+    set body {}
+    foreach line [split $text "\n"] {
+        if {[regexp {^## (.+)$} $line -> t]} {
+            if {$title ne ""} { lappend entries $title [join $body "\n"] }
+            set title $t; set body {}
+        } elseif {$title ne ""} { lappend body $line }
+    }
+    if {$title ne ""} { lappend entries $title [join $body "\n"] }
+    return $entries
+}
 
 # ---------------------------------------------------------------------------
 # arch/prd.md
@@ -218,6 +276,14 @@ test mrd-shape {sections in order, sources real, no model claim in requirements}
             lappend problems "model claim cited in Product Requirements: [dict get $r claim]"
         }
     }
+    foreach {_ claim date} [regexp -all -inline {\[([^\]]+?),\s+(\d{4}-\d{2}(?:-\d{2})?)\]} [prose_only $text]] {
+        regsub -all {\s+} $claim " " claim
+        set hit 0
+        foreach r $rows {
+            if {[dict get $r claim] eq $claim && [dict get $r date] eq $date} { set hit 1; break }
+        }
+        if {!$hit} { lappend problems "bracket \[$claim, $date\] matches no Sources row" }
+    }
     set tm [section $text "Target Market"]
     if {![regexp {\m100\M} $tm] || ![regexp {10,?000} $tm]} { lappend problems "target market lacks the 100 / 10000 ceiling" }
     if {[string first "### What llmagent is not" [section $text Differentiation]] < 0} { lappend problems "no 'What llmagent is not'" }
@@ -267,7 +333,7 @@ test prd-requirements {eight subsystems, well-formed contiguous FR ids, five NFR
     join $problems "\n"
 } -result {}
 
-set dm_aggregates {Ad Policy Turn Event Tuple AgentState}
+set dm_aggregates {Ad Policy Turn Event Tuple Pattern AgentState Call ToolCall StreamEvent}
 set am_flows {dispatch-under-policy hub-generate-turn tool-discovery-and-registration
     agent-orchestration-loop tuple-space-handoff}
 
@@ -289,6 +355,20 @@ test prd-models {six aggregates with owners, five cpn-spec flows typed against t
         if {![regexp {```tcl\ncpn-spec 1.0} $body]} { lappend problems "$f fence does not open with cpn-spec 1.0" }
         foreach {_ ty} [regexp -all -inline -- {-type llmagent:([A-Za-z]+)} $body] {
             if {$ty ni $::dm_aggregates} { lappend problems "$f place typed $ty" }
+        }
+        # Arc typing: a variable bound on an in-arc must flow only to out-places of the same type.
+        array unset ptype
+        foreach {_ pl ty} [regexp -all -inline -- {place ([a-z-]+)\s+-type llmagent:([A-Za-z]+)} $body] { set ptype($pl) $ty }
+        foreach {_ tname tbody} [regexp -all -inline {transition ([a-z-]+) \{([^\}]*)\}} $body] {
+            array unset vtype
+            foreach {_ pl var} [regexp -all -inline {\{([a-z-]+) ([a-z]+)\}} [lindex [regexp -inline {in\s+((?:\{[^\}]*\}\s*)+)} $tbody] 1]] {
+                if {[info exists ptype($pl)]} { set vtype($var) $ptype($pl) }
+            }
+            foreach {_ pl var} [regexp -all -inline {\{([a-z-]+) \$([a-z]+)\}} [lindex [regexp -inline {out\s+((?:\{[^\}]*\}\s*)+)} $tbody] 1]] {
+                if {[info exists vtype($var)] && [info exists ptype($pl)] && $vtype($var) ne $ptype($pl)} {
+                    lappend problems "$f/$tname: \$$var is $vtype($var) but $pl is $ptype($pl)"
+                }
+            }
         }
         set tcount [regexp -all {\ntransition } $body]
         set lcount [regexp -all {\n\s+label "} $body]
@@ -326,50 +406,46 @@ test prd-acceptance {every FR has a Given/when/then criterion; release rows veri
         if {![string match "lib/*" $v] && ![string match "docs/superpowers/specs/*" $v]} { lappend problems "release row '$item' verified against $v (not lib/ or specs/)" }
     }
     if {$rows < 8} { lappend problems "only $rows release rows" }
+    # A row citing an FR that an open ISSUES.md entry names may not say plain Done.
+    set drift_ids {}
+    foreach {t b} [issue_entries [slurp $::issues]] {
+        if {[regexp {\*\*Fixed:\*\*} $b]} continue
+        if {[regexp -line {^\*\*PRD:\*\* (.+)$} $b -> ids]} { lappend drift_ids {*}[regexp -all -inline {NFR-[0-9]+|FR-[A-Z]+-[0-9]+} $ids] }
+    }
+    foreach line [split $rp "\n"] {
+        if {![regexp {^\| (.+?) \| (.+?) \| (.+?) \| (.+?) \|$} $line -> item src status verified]} continue
+        if {[string trim $status] ne "Done"} continue
+        set range [regexp -all -inline {FR-([A-Z]+)-([0-9]+)} $src]
+        if {[regexp {FR-([A-Z]+)-([0-9]+) to FR-[A-Z]+-([0-9]+)} $src -> code lo hi]} {
+            for {set n $lo} {$n <= $hi} {incr n} { lappend range "FR-$code-$n" }
+        }
+        foreach id $range {
+            if {[regexp {^FR-} $id] && $id in $drift_ids} { lappend problems "release row '$item' says Done but $id has open drift" }
+        }
+    }
     set src [section $text Sources]
     if {![regexp -nocase {approved} $src] || ![regexp {2026-11-26} $src]} { lappend problems "Sources lacks the approved-2026-11-26 line" }
     join $problems "\n"
 } -result {}
 
-# ---------------------------------------------------------------------------
-# ISSUES.md drift entries
-# ---------------------------------------------------------------------------
-
-set issues [file join $root ISSUES.md]
-
-# Split ISSUES.md into entries keyed by ## title; each value is the body.
-proc issue_entries {text} {
-    set entries {}
-    set title ""
-    set body {}
-    foreach line [split $text "\n"] {
-        if {[regexp {^## (.+)$} $line -> t]} {
-            if {$title ne ""} { lappend entries $title [join $body "\n"] }
-            set title $t; set body {}
-        } elseif {$title ne ""} { lappend body $line }
-    }
-    if {$title ne ""} { lappend entries $title [join $body "\n"] }
-    return $entries
-}
-
 test issues-drift {PRD lines cite real ids; entries complete; nothing fixed is refiled; agent loop not filed} -constraints [expr {[file exists $issues] && [regexp {\*\*PRD:\*\*} [slurp $issues]] ? "" : "skipDrift"}] -body {
     set problems {}
-    set prd_ids [lsort -unique [regexp -all -inline {(?:FR|NFR)-[A-Z0-9-]+[0-9]} [slurp $::prd]]]
+    set prd_ids [lsort -unique [regexp -all -inline {NFR-[0-9]+|FR-[A-Z]+-[0-9]+} [slurp $::prd]]]
     set fixed_titles {}
     set entries [issue_entries [slurp $::issues]]
     foreach {title body} $entries {
-        if {[regexp {\*\*Fixed:\*\*} $body]} { lappend fixed_titles $title }
+        if {[regexp {\*\*Fixed:\*\*} $body]} { lappend fixed_titles [norm $title] }
     }
     foreach {title body} $entries {
         if {![regexp -line {^\*\*PRD:\*\* (.+)$} $body -> ids]} continue
-        foreach id [regexp -all -inline {(?:FR|NFR)-[A-Z0-9-]+[0-9]} $ids] {
+        foreach id [regexp -all -inline {NFR-[0-9]+|FR-[A-Z]+-[0-9]+} $ids] {
             if {$id ni $prd_ids} { lappend problems "$title cites unknown $id" }
         }
         foreach h {"### Symptom" "### Why it matters" "### What should change"} {
             if {[string first $h $body] < 0} { lappend problems "$title lacks $h" }
         }
         if {[regexp {\*\*Filed:\*\* 2026-11-26} $body]} {
-            if {$title in $fixed_titles} { lappend problems "$title refiles a fixed issue" }
+            if {[norm $title] in $fixed_titles} { lappend problems "$title refiles a fixed issue" }
             set sym [section $body Symptom ###]
             if {[regexp {FR-AGENT-} $ids] && [regexp -nocase {orchestrator} $sym]} {
                 lappend problems "$title files the agent loop's shape as drift"

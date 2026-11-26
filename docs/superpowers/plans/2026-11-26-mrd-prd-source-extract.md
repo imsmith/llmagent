@@ -56,9 +56,9 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 - supplies: mrd-concept
 
 > A factory's raw material is intent, expressed in strict, machine-readable
-> forms: YANG-like schemas for data models, explicit state machines/Petri
+> forms ... YANG-like schemas for data models, explicit state machines/Petri
 > nets for action models, and Gherkin-style acceptance tests. Avoiding prose
-> ensures minimal human ceremony.
+> ensures minimal human ceremony
 
 ### The pipeline: specify, generate, materialize into the framework
 
@@ -140,8 +140,8 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 
 ### No tools exist to build this without a factory from scratch
 
-- source: GHOST/Why open source hasn't solved agent framework problems.md
-- date: 2026-06-29
+- source: GHOST/Daemon vs Agent.md
+- date: 2026-01-02
 - speaker: ian
 - supplies: mrd-problem
 
@@ -152,8 +152,8 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 
 ### Vendors chose bad software; the authority problem was already solved
 
-- source: GHOST/Why open source hasn't solved agent framework problems.md
-- date: 2026-06-29
+- source: GHOST/Daemon vs Agent.md
+- date: 2026-01-02
 - speaker: ian
 - supplies: mrd-problem
 
@@ -200,8 +200,8 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 
 ### The want: an e-butler that dispatches the factory
 
-- source: GHOST/Why open source hasn't solved agent framework problems.md
-- date: 2026-06-29
+- source: GHOST/Daemon vs Agent.md
+- date: 2026-01-02
 - speaker: ian
 - supplies: mrd-market
 
@@ -223,8 +223,8 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 
 ### Scale is an anti-pattern; self-similarity is how you grow
 
-- source: GHOST/Why open source hasn't solved agent framework problems.md
-- date: 2026-06-29
+- source: GHOST/Daemon vs Agent.md
+- date: 2026-01-02
 - speaker: ian
 - supplies: mrd-market
 
@@ -258,8 +258,8 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 
 ### Doctrine as the baseline, not the ceiling
 
-- source: GHOST/Why open source hasn't solved agent framework problems.md
-- date: 2026-06-29
+- source: GHOST/Daemon vs Agent.md
+- date: 2026-01-02
 - speaker: ian
 - supplies: mrd-requirements
 
@@ -269,8 +269,8 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 
 ### Reliable systems make better humans, not the reverse
 
-- source: GHOST/Why open source hasn't solved agent framework problems.md
-- date: 2026-06-29
+- source: GHOST/Daemon vs Agent.md
+- date: 2026-01-02
 - speaker: ian
 - supplies: mrd-requirements
 
@@ -279,8 +279,8 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 
 ### Authority has a floor and a ceiling before rank or role
 
-- source: GHOST/Why open source hasn't solved agent framework problems.md
-- date: 2026-06-29
+- source: GHOST/Daemon vs Agent.md
+- date: 2026-01-02
 - speaker: ian
 - supplies: mrd-requirements
 
@@ -290,8 +290,8 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 
 ### Guardrails, not prompts
 
-- source: GHOST/Why open source hasn't solved agent framework problems.md
-- date: 2026-06-29
+- source: GHOST/Daemon vs Agent.md
+- date: 2026-01-02
 - speaker: ian
 - supplies: mrd-requirements
 
@@ -300,8 +300,8 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 
 ### Known patterns: capability kernel, let it crash, zero trust, BDD
 
-- source: GHOST/Why open source hasn't solved agent framework problems.md
-- date: 2026-06-29
+- source: GHOST/Daemon vs Agent.md
+- date: 2026-01-02
 - speaker: ian
 - supplies: mrd-requirements
 
@@ -310,6 +310,15 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 > crash" in Erlang ... authority bound to identity and time sounds like zero
 > trust ... planner-executor sounds like supervisor-actor ... tests not
 > principles sounds like BDD/TDD 101
+
+### Legible, boring failures are observable systems 101
+
+- source: GHOST/Daemon vs Agent.md
+- date: 2026-01-02
+- speaker: ian
+- supplies: mrd-requirements
+
+> legible and boring failures sounds like observable systems 101
 
 ### Agents perform jobs under policy, within context
 
@@ -376,10 +385,9 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 - speaker: model
 - supplies: prd-vocabulary
 
-> job (a thing to be done) → orchestrator (decomposes job → plan) → plan
-> (sequence/graph of tasks) → scheduler (routes tasks to performers) → task →
-> task performer (function, LLM, sub-orchestrator, external service,
-> human-in-the-loop)
+> job (a thing to be done) ... orchestrator (decomposes job → plan ... plan
+> (sequence/graph of tasks) ... scheduler (routes tasks to performers ...
+> task performer
 
 ### Know when not to use the LLM
 
@@ -547,8 +555,7 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 - supplies: prd-fr
 
 > An agent should be able to use an MCP tool identically to a native tool —
-> same dispatch path, same result format, same event emission. This
-> addresses the "extension model" gap.
+> same dispatch path, same result format, same event emission
 
 ### Tool discovery is service discovery, done seriously
 
@@ -581,7 +588,7 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 - supplies: prd-fr
 
 > No adapter is registered for the :exec binding kind ... every discovered
-> command is visible but not invokable.
+> command is visible but not invocable.
 
 ### Policies act through substrate tools under the dispatcher
 
@@ -619,10 +626,9 @@ check in `test/tcl/mdlint_test.tcl` expands it.
 
 ### Native function calling was the inverted framing
 
-- source: docs/superpowers/specs/2026-05-19-native-function-calling.md
+- source: arch/2026-05-19-orchestration-and-the-role-of-llms.md
 - date: 2026-05-19
-- speaker: ian
+- speaker: model
 - supplies: prd-open
 
-> The spec was committed mid-session; the brainstorming that followed largely
-> supersedes its framing. (From the essay's preamble, same date.)
+> the brainstorming that followed largely supersedes its framing

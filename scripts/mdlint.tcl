@@ -69,6 +69,11 @@ proc lint_file {path} {
             }
             lappend parents $text
         }
+        # A list item's trailing continuation line also ends the list.
+        if {[continuation $line] && $i > 0 && ([listline $prev] || [continuation $prev])
+            && $i + 1 < $n && ![blank $next] && ![listline $next] && ![continuation $next]} {
+            lappend hits "$path:$ln: MD032 list should be followed by a blank line"
+        }
         if {[listline $line]} {
             if {$i > 0 && ![blank $prev] && ![listline $prev] && ![continuation $prev]} {
                 lappend hits "$path:$ln: MD032 list should be preceded by a blank line"

@@ -52,11 +52,12 @@ them.
   sub-orchestrator, an external service, a human.
 - **Tool**: a performer the substrate can discover, describe, and dispatch
   to.
-- **Ad**: a tool's self-description: id, kind, actions, bindings, blast
+- **Ad**: a tool's self-description: id, kinds, binding, actions, blast
   radius.
 - **Kind**: one of the seven canonical tool categories: query, action,
   stream, compute, coordinate, spawn, generate.
-- **Binding**: how a tool is reached: native, MCP, exec, HTTP, and so on.
+- **Binding**: how a tool is reached: module, process, remote, HTTP, MCP,
+  or exec.
 - **Policy**: the explicit, inspectable data that decides whether a caller
   may dispatch a given action. Deny by default.
 - **Dispatcher**: the single choke point through which every tool call and
@@ -75,9 +76,10 @@ them.
   agent starts and narrowed, never widened, by its Policy. (Needed by the
   agent orchestration spec; see extract "Agent orchestration: composable
   primitives, not a monolith".)
-- **Blast radius**: an action's declared reach if it misbehaves: none, local,
-  host, network. Advisory metadata on an Ad, ranked by Policy, never an
-  authorization gate by itself. (Needed by the exec binding spec; see
+- **Blast radius**: an action's declared reach if it misbehaves: pure, local,
+  system, external, or unknown. Advisory metadata on an Ad that a Policy may
+  rank on and a Binding adapter may refuse on; never a substitute for a
+  Policy. (Needed by the exec binding spec; see
   extract "Discovered local commands must be invokable through a binding
   adapter".)
 - **Discovery**: the registry that holds every Ad currently on offer and
@@ -126,12 +128,12 @@ requirement is withdrawn by marking it, never renumbered.
 - **FR-SUB-3** Ads are ranked by fidelity (authoritative over trained over speculative), then confidence, then recency, and several Ads for one coordinate are normal.
 - **FR-SUB-4** An Ad enters Discovery by direct registration from a trusted caller or by announcement through the Tuple space, and both paths produce identical Ads with a lease that is permanent for registered and expiring for announced.
 - **FR-SUB-5** A caller can subscribe to Discovery by pattern and is told when a matching Ad is added, updated, or removed, with cleanup when the subscriber exits.
-- **FR-SUB-6** Kinds are an open registry: the seven canonical Kinds ship as behaviours, and a new Kind is added as data, not as a runtime release.
+- **FR-SUB-6** Kinds are an open registry: seven canonical Kinds ship, and a new Kind is added as data, not as a runtime release.
 - **FR-SUB-7** Bindings are an open registry: module, process, remote, HTTP, MCP, and exec adapters ship, and a new Binding is added as data.
-- **FR-SUB-8** The Dispatcher is the single trust and observability choke point: it resolves the coordinate to an Ad, consults the caller's Policy, checks the Kind, looks up the Binding adapter, invokes it, and emits telemetry, in that order, with no bypass.
+- **FR-SUB-8** The Dispatcher is the single trust and observability choke point: no tool is invoked except through it, the caller's Policy is consulted before any invocation, and every call is recorded.
 - **FR-SUB-9** A Policy is explicit data of allow and deny rules over coordinate patterns, plus a fidelity floor and a provenance filter; deny rules always win, and a call that matches no allow rule is refused.
 - **FR-SUB-10** A Dispatcher call with no Policy is refused.
-- **FR-SUB-11** Blast radius is advisory ranking metadata that a Policy may use; it is never by itself an authorization gate.
+- **FR-SUB-11** The Dispatcher's authorization decision is the Policy alone; blast radius informs ranking and lets a Binding adapter refuse on a tool's own declared signals, but never stands in for a Policy.
 - **FR-SUB-12** An Ad that arrives over a wire keeps every field it carried, including its honesty signals about incomplete extraction.
 
 ### Performers
@@ -140,9 +142,8 @@ requirement is withdrawn by marking it, never renumbered.
 - **FR-PERF-2** A tool exposed by an MCP server is dispatched identically to a native tool: same Dispatcher, same result shape, same Events.
 - **FR-PERF-3** An MCP connection is a supervised process; its tools are registered with Discovery on connect and removed on disconnect.
 - **FR-PERF-4** A local command discovered on the filesystem is invokable through the exec Binding with a positional argument list, and refused on the command's own signals: unknown action, wrong arity, system-wide blast radius, or incomplete extraction.
-- **FR-PERF-5** An LLM endpoint is a performer of the generate Kind, discovered over mDNS from llama.cpp advertisements and never pinned in configuration.
+- **FR-PERF-5** An LLM endpoint is a performer of the generate Kind, discovered on the local network and never pinned in configuration.
 - **FR-PERF-6** A generate performer is reached through a pluggable client behaviour, and the OpenAI-compatible client is the shipped default.
-- **FR-PERF-7** Where a task is deterministic, the orchestrator dispatches to a tool and not to an LLM.
 
 ### Introspection
 
@@ -169,14 +170,14 @@ requirement is withdrawn by marking it, never renumbered.
 - **FR-COORD-2** Patterns are tuples with wildcards, and a waiting take is satisfied before a waiting read when a matching tuple arrives.
 - **FR-COORD-3** Tuple spaces are named, created and destroyed at runtime, each a supervised process.
 - **FR-COORD-4** Mutations of a Tuple space emit Events; reads do not.
-- **FR-COORD-5** An agent can use any Tuple space through a tool, with tuples and patterns crossing the boundary as arrays.
+- **FR-COORD-5** An agent can use any Tuple space through a tool, including patterns with wildcards.
 
 ### Agents
 
 - **FR-AGENT-1** An Agent is a supervised process holding a Policy, a Loadout, and a history, and dispatches every tool call through the Dispatcher under that Policy.
 - **FR-AGENT-2** A root Agent can spawn, kill, list, and check the status of child Agents through a tool; a child cannot spawn further children.
 - **FR-AGENT-3** A child spawned synchronously returns its final message as the tool result; a child spawned asynchronously writes its result to the default Tuple space and terminates.
-- **FR-AGENT-4** A child's Loadout is a subset of its parent's; a Loadout is never widened by spawning.
+- **FR-AGENT-4** A child's Loadout is a subset of its parent's; a Loadout is never widened by spawning (from the MRD's authority requirement: the floor and ceiling are set before role or mission).
 - **FR-AGENT-5** An Agent's history is restored from the durable Event log on restart.
 - **FR-AGENT-6** An Agent may be started with any generate performer and any role prompt, and many Agents run independently at once.
 
@@ -192,9 +193,9 @@ requirement is withdrawn by marking it, never renumbered.
 ### Operational
 
 - **FR-OPS-1** The default generate performer, model, role, and discovery shims are configurable, and the defaults point at a local private model server.
-- **FR-OPS-2** Discovery shims run outside the BEAM as ports, speak a line-oriented wire format, and the runtime survives their loss and restart.
-- **FR-OPS-3** Services bind an ephemeral port and register with the local service registry by name; no port is pinned and no URL is hard-coded.
-- **FR-OPS-4** The application ships as a Mix release and as a container image.
+- **FR-OPS-2** Discovery shims run outside the runtime, and the runtime survives their loss and restarts them.
+- **FR-OPS-3** Performers and shims are found by name through discovery, never by a pinned port or hard-coded URL.
+- **FR-OPS-4** The application ships as a release and as a container image.
 - **FR-OPS-5** Every supervised child restarts independently; the loss of a shim, an MCP connection, an Agent, or a Tuple space takes nothing else down.
 
 ## Non-Functional Requirements
@@ -203,7 +204,7 @@ requirement is withdrawn by marking it, never renumbered.
 
 - **NFR-1** A Dispatcher decision (resolve, policy, kind, adapter lookup) completes without network I/O; only the invoked Binding may block.
 - **NFR-2** Tuple space reads bypass process serialization; only mutations are serialized.
-- **NFR-3** A streaming generate forwards each stream event as it arrives; the hub adds no buffering beyond one event.
+- **NFR-3** A streaming generate forwards each stream event as it arrives; the substrate adds no buffering beyond one event.
 
 ### Reliability
 
@@ -214,7 +215,7 @@ requirement is withdrawn by marking it, never renumbered.
 ### Maintainability
 
 - **NFR-7** Kinds and Bindings are extended as data without a runtime release.
-- **NFR-8** Every module carries documentation, and every public function with an example carries a doctest.
+- **NFR-8** Every module is documented, and every documented example is executable and run by the test suite.
 - **NFR-9** Vendor-specific behavior is confined to Codecs and discovery shims.
 
 ### Observability
@@ -227,7 +228,7 @@ requirement is withdrawn by marking it, never renumbered.
 
 - **NFR-13** Deny by default at the Dispatcher; a missing Policy refuses everything.
 - **NFR-14** Policy text and rule emits are untrusted input; a consumer acting on a topic checks the source.
-- **NFR-15** The hub listens on loopback only until TLS is designed.
+- **NFR-15** The substrate opens no network listener of its own; a consumer that does starts loopback-only until TLS is designed.
 - **NFR-16** Discovered local commands are refused on their own declared signals before any execution.
 
 ## Data Models
@@ -348,9 +349,18 @@ Owner: FR-COORD-1. Spec: `2026-04-10-tuple-space-design.md`.
 Tuple:
   - space: string                    # named space; "default" exists at start
   - elements: [any]                  # ordered; identical tuples may coexist
+```
 
+### Pattern
+
+Owner: FR-COORD-2. Spec: `2026-04-10-tuple-space-design.md`, "Pattern Matching".
+
+```text
 Pattern:
+  - space: string
   - elements: [any | wildcard]       # "_" on the wire, :_ inside
+  - mode: enum take|read             # destructive or not
+  - blocking: boolean
 ```
 
 ### AgentState
@@ -370,6 +380,52 @@ AgentState:
 
 <!-- drift: lib/LLMAgent.ex state holds allowed_tools (atom list | :all) and api_host/model/llm_client pinned per agent, not a Policy and a discovered generate performer; FR-AGENT-1, FR-PERF-5. -->
 
+### Call
+
+Owner: FR-SUB-8. Spec: `2026-05-03-tool-discovery-design.md` §4.3.
+
+```text
+Call:
+  - coordinate: string               # what the caller asked for
+  - action: string
+  - kind: enum                       # the Kind the caller wants
+  - args: map
+  - policy: Policy                   # the caller's; absent means refused
+  - caller: any                      # agent name, rule, or hub route
+  - ad: Ad | null                    # resolved by the Dispatcher
+  - outcome: enum ok|refused|failed | null
+  - refusal: enum explicit_deny|not_allowed|fidelity_too_low|provenance|no_policy | null
+```
+
+### ToolCall
+
+Owner: FR-AGENT-1. Spec: `2026-10-02-private-llm-hub-design.md` (tool_call and tool_result blocks); `2026-04-11-agent-orchestration-design.md`.
+
+```text
+ToolCall:
+  - id: string                       # the performer's call id
+  - name: string                     # tool name as the performer said it
+  - input: map
+  - result: [Block] | null
+  - is_error: boolean
+```
+
+### StreamEvent
+
+Owner: FR-TURN-5. Spec: `2026-10-02-private-llm-hub-design.md`, "Canonical stream events".
+
+```text
+StreamEvent (one of):
+  - start: {model: string, input_usage: map | null}
+  - block_start: {index: integer, type: enum, id: string | null, name: string | null}
+  - text_delta: {index: integer, text: string}
+  - reasoning_delta: {index: integer, text: string}
+  - tool_args_delta: {index: integer, json: string}
+  - block_stop: {index: integer}
+  - stop: {reason: enum end_turn|tool_use|max_tokens|stop_sequence, usage: map}
+  - error: {reason: any}
+```
+
 ## Action Models
 
 One sketch per flow in `cpn-spec 1.0` form, as `ex_cpn` parses it. Places
@@ -386,13 +442,14 @@ cpn-spec 1.0
 
 yang import llmagent
 
-place call-requested      -type llmagent:Policy
-place ad-resolved         -type llmagent:Ad
-place policy-passed       -type llmagent:Ad
-place kind-checked        -type llmagent:Ad
-place adapter-found       -type llmagent:Ad
-place call-refused        -type llmagent:Event
-place call-done           -type llmagent:Event
+place call-requested      -type llmagent:Call
+place ad-resolved         -type llmagent:Call
+place policy-passed       -type llmagent:Call
+place kind-checked        -type llmagent:Call
+place adapter-found       -type llmagent:Call
+place call-refused        -type llmagent:Call
+place call-done           -type llmagent:Call
+place telemetry-emitted   -type llmagent:Event
 
 transition resolve {
   in    {call-requested req}
@@ -407,32 +464,32 @@ transition refuse-no-policy {
 }
 
 transition trust-check {
-  in    {ad-resolved ad}
-  out   {policy-passed $ad}
+  in    {ad-resolved req}
+  out   {policy-passed $req}
   label "No deny matches and an allow matches; fidelity and provenance hold"
 }
 
 transition refuse-by-policy {
-  in    {ad-resolved ad}
-  out   {call-refused $ad}
-  label "Explicit deny, not allowed, fidelity too low, or provenance"
+  in    {ad-resolved req}
+  out   {call-refused $req} {telemetry-emitted {}}
+  label "Explicit deny, not allowed, fidelity too low, or provenance; recorded"
 }
 
 transition kind-check {
-  in    {policy-passed ad}
-  out   {kind-checked $ad}
+  in    {policy-passed req}
+  out   {kind-checked $req}
   label "Requested Kind is in the Ad's kinds"
 }
 
 transition adapter-lookup {
-  in    {kind-checked ad}
-  out   {adapter-found $ad}
+  in    {kind-checked req}
+  out   {adapter-found $req}
   label "Binding kind resolves to an adapter"
 }
 
 transition invoke-and-emit {
-  in    {adapter-found ad}
-  out   {call-done $ad}
+  in    {adapter-found req}
+  out   {call-done $req} {telemetry-emitted {}}
   label "Adapter callback runs; telemetry Event carries provenance and fidelity"
 }
 ```
@@ -449,9 +506,10 @@ yang import llmagent
 place wire-request        -type llmagent:Turn
 place turn-decoded        -type llmagent:Turn
 place performer-chosen    -type llmagent:Ad
+place turn-routed         -type llmagent:Turn
 place turn-dispatched     -type llmagent:Turn
-place stream-event        -type llmagent:Event
-place wire-response       -type llmagent:Turn
+place stream-event        -type llmagent:StreamEvent
+place wire-response       -type llmagent:StreamEvent
 place request-refused     -type llmagent:Event
 
 transition decode {
@@ -462,25 +520,25 @@ transition decode {
 
 transition refuse-unknown-block {
   in    {wire-request req}
-  out   {request-refused $req}
+  out   {request-refused {}}
   label "A block of unknown type or a vendor server-side tool: 400 naming it"
 }
 
 transition route {
   in    {turn-decoded turn}
-  out   {performer-chosen $turn}
-  label "Hub picks a generate performer for the requested model"
+  out   {performer-chosen {}} {turn-routed $turn}
+  label "Hub picks a generate performer Ad for the requested model"
 }
 
 transition dispatch-generate {
-  in    {performer-chosen ad}
-  out   {turn-dispatched $ad}
-  label "Dispatcher.generate under the hub's Policy"
+  in    {performer-chosen ad} {turn-routed turn}
+  out   {turn-dispatched $turn}
+  label "Dispatcher.generate under the hub's Policy against the chosen Ad"
 }
 
 transition stream {
   in    {turn-dispatched turn}
-  out   {stream-event $turn}
+  out   {stream-event {}}
   label "Performer Codec yields canonical stream events"
 }
 
@@ -502,7 +560,7 @@ yang import llmagent
 
 place shim-line           -type llmagent:Ad
 place ad-decoded          -type llmagent:Ad
-place ad-announced        -type llmagent:Tuple
+place ad-announced        -type llmagent:Ad
 place ad-validated        -type llmagent:Ad
 place ad-registered       -type llmagent:Ad
 place ad-expired          -type llmagent:Ad
@@ -527,21 +585,15 @@ transition register-direct {
 }
 
 transition validate-announced {
-  in    {ad-announced t}
-  out   {ad-validated $t}
+  in    {ad-announced ad}
+  out   {ad-validated $ad}
   label "Announcement path validates and produces an identical Ad with an expiring lease"
 }
 
 transition store {
   in    {ad-validated ad}
-  out   {ad-registered $ad}
-  label "Discovery stores the Ad; several per coordinate are normal"
-}
-
-transition notify {
-  in    {ad-registered ad}
-  out   {subscriber-told $ad}
-  label "Every matching subscriber hears added or updated"
+  out   {ad-registered $ad} {subscriber-told {}}
+  label "Discovery stores the Ad; subscribers hear added or updated"
 }
 
 transition renew {
@@ -552,7 +604,7 @@ transition renew {
 
 transition evict {
   in    {ad-registered ad}
-  out   {ad-expired $ad}
+  out   {ad-expired $ad} {subscriber-told {}}
   label "Lease passes; subscribers hear removed"
 }
 ```
@@ -567,10 +619,11 @@ cpn-spec 1.0
 yang import llmagent
 
 place prompt-received     -type llmagent:AgentState
+place agent-live          -type llmagent:AgentState
 place turn-built          -type llmagent:Turn
 place reply-received      -type llmagent:Turn
-place tool-call-wanted    -type llmagent:Policy
-place tool-result         -type llmagent:Event
+place tool-call-wanted    -type llmagent:ToolCall
+place tool-result         -type llmagent:ToolCall
 place child-requested     -type llmagent:AgentState
 place child-result        -type llmagent:Tuple
 place history-appended    -type llmagent:AgentState
@@ -578,7 +631,7 @@ place conversation-done   -type llmagent:AgentState
 
 transition build-turn {
   in    {prompt-received st}
-  out   {turn-built $st}
+  out   {turn-built {}} {agent-live $st}
   label "History plus prompt plus Loadout become a Turn"
 }
 
@@ -590,7 +643,7 @@ transition generate {
 
 transition want-tool {
   in    {reply-received turn}
-  out   {tool-call-wanted $turn}
+  out   {tool-call-wanted {}}
   label "Reply contains a tool call"
 }
 
@@ -602,31 +655,31 @@ transition dispatch-tool {
 
 transition spawn-child {
   in    {tool-call-wanted call}
-  out   {child-requested $call}
+  out   {child-requested {}} {tool-result $call}
   label "Root agent spawns a child with a narrower Loadout; a child may not"
 }
 
 transition child-finishes {
   in    {child-requested st}
-  out   {child-result $st}
+  out   {child-result {}}
   label "Async child writes {agent_result, name, result} to the default space and stops"
 }
 
 transition append-history {
-  in    {tool-result r}
-  out   {history-appended $r}
+  in    {tool-result call} {agent-live st}
+  out   {history-appended $st}
   label "Result and Event appended; durable log written"
 }
 
 transition continue {
   in    {history-appended st}
-  out   {turn-built $st}
+  out   {turn-built {}} {agent-live $st}
   label "Another generate with the result in history"
 }
 
 transition finish {
-  in    {reply-received turn}
-  out   {conversation-done $turn}
+  in    {reply-received turn} {agent-live st}
+  out   {conversation-done $st}
   label "Reply has no tool call; final message returned"
 }
 ```
@@ -642,21 +695,21 @@ yang import llmagent
 
 place producer-ready      -type llmagent:Tuple
 place tuple-written       -type llmagent:Tuple
-place take-waiting        -type llmagent:Tuple
-place read-waiting        -type llmagent:Tuple
+place take-waiting        -type llmagent:Pattern
+place read-waiting        -type llmagent:Pattern
 place taken               -type llmagent:Tuple
 place read                -type llmagent:Tuple
 place mutation-event      -type llmagent:Event
 
 transition write {
   in    {producer-ready t}
-  out   {tuple-written $t} {mutation-event $t}
+  out   {tuple-written $t} {mutation-event {}}
   label "out: tuple stored; mutation emits an Event"
 }
 
 transition satisfy-take {
   in    {tuple-written t} {take-waiting p}
-  out   {taken $t} {mutation-event $t}
+  out   {taken $t} {mutation-event {}}
   label "A waiting take wins over a waiting read; tuple removed"
 }
 
@@ -672,7 +725,7 @@ transition satisfy-read {
 One criterion per requirement, in the Vocabulary, each a Given/when/then
 that project 2 turns into a Gherkin scenario under `arch/features/`.
 
-### Tool substrate
+### Tool substrate criteria
 
 - [ ] **FR-SUB-1** Given a native tool, when its Ad is read, then it carries a coordinate, kinds, a binding, and operational, constraint, and affordance layers.
 - [ ] **FR-SUB-2** Given three Ads under resource.net.* and a query for resource.net.*, when Discovery is asked, then all three are returned ranked and none is merged or silently chosen.
@@ -684,10 +737,10 @@ that project 2 turns into a Gherkin scenario under `arch/features/`.
 - [ ] **FR-SUB-8** Given a permitted call, when the Dispatcher runs, then resolve, trust check, kind check, adapter lookup, invoke, and telemetry happen in that order and an Event records the call.
 - [ ] **FR-SUB-9** Given a Policy that allows resource.* and denies resource.net, when a call to resource.net is dispatched, then it is refused as an explicit deny.
 - [ ] **FR-SUB-10** Given a call with no Policy, when it is dispatched, then it is refused.
-- [ ] **FR-SUB-11** Given an Ad whose action declares a system blast radius and a Policy that allows it, when the call is dispatched, then blast radius alone does not refuse it.
+- [ ] **FR-SUB-11** Given an Ad whose action declares an external blast radius and no Policy that allows it, when the call is dispatched, then it is refused by the Policy and the blast radius is reported, not decided on.
 - [ ] **FR-SUB-12** Given a shim line whose meta says extraction is incomplete, when it is decoded, then the resulting Ad still says extraction is incomplete.
 
-### Performers
+### Performers criteria
 
 - [ ] **FR-PERF-1** Given a module that publishes an Ad declaring query, when it is registered, then the query callbacks are what the Dispatcher calls.
 - [ ] **FR-PERF-2** Given an MCP tool and a native tool, when each is dispatched, then both pass the Dispatcher, return the same result shape, and emit the same Events.
@@ -695,9 +748,8 @@ that project 2 turns into a Gherkin scenario under `arch/features/`.
 - [ ] **FR-PERF-4** Given a discovered command with arity two, when it is called with three arguments, then the exec adapter refuses before executing anything.
 - [ ] **FR-PERF-5** Given a llama.cpp server advertising on the LAN, when the mDNS shim sees it, then a generate Ad appears in Discovery without any configuration edit.
 - [ ] **FR-PERF-6** Given a client behaviour other than the default, when an Agent is started with it, then generates go through that client.
-- [ ] **FR-PERF-7** Given a task to hash a file, when the orchestrator plans it, then a hash tool is dispatched and no LLM is called.
 
-### Introspection
+### Introspection criteria
 
 - [ ] **FR-INTRO-1** Given an Ad at resource.net with action ping, when a rule names RESOURCE_NET ping with a host, then the ping action is dispatched with that argument.
 - [ ] **FR-INTRO-2** Given a tool declaring query and action, when a rule calls it, then the query Kind is tried first and action only if query yields.
@@ -706,7 +758,7 @@ that project 2 turns into a Gherkin scenario under `arch/features/`.
 - [ ] **FR-INTRO-5** Given Discovery stopped, when describe is called, then the look says no tool is advertising under that name.
 - [ ] **FR-INTRO-6** Given an attachment with two Ads, when its verbs are listed, then each verb shows coordinate, kinds, idempotency, and blast radius.
 
-### Turn and codecs
+### Turn and codecs criteria
 
 - [ ] **FR-TURN-1** Given an Anthropic request with unknown top-level fields, when it is decoded, then those fields are in the Turn's extra and nothing else is lost.
 - [ ] **FR-TURN-2** Given a request with a content block of unknown type in a user message, when it is decoded, then the response is an error naming the block type.
@@ -716,7 +768,7 @@ that project 2 turns into a Gherkin scenario under `arch/features/`.
 - [ ] **FR-TURN-6** Given a hub whose Policy denies compute.llm.chat, when a generate is requested, then it is refused and no performer is contacted.
 - [ ] **FR-TURN-7** Given a request with a field no Codec knows, when it is decoded, then it is not refused.
 
-### Coordination
+### Coordination criteria
 
 - [ ] **FR-COORD-1** Given an empty space, when a tuple is written and then taken, then the take returns it and the space is empty again.
 - [ ] **FR-COORD-2** Given one waiting take and one waiting read on the same pattern, when a matching tuple is written, then the take is satisfied first.
@@ -724,7 +776,7 @@ that project 2 turns into a Gherkin scenario under `arch/features/`.
 - [ ] **FR-COORD-4** Given a subscriber on tuple space Events, when a tuple is written and then read, then one Event arrives for the write and none for the read.
 - [ ] **FR-COORD-5** Given an Agent, when it writes a tuple through the tool as an array, then another Agent can take it with a pattern array containing a wildcard.
 
-### Agents
+### Agents criteria
 
 - [ ] **FR-AGENT-1** Given an Agent with a Policy that denies resource.proc, when its performer requests a resource.proc call, then the Dispatcher refuses it and the refusal is in the Agent's history.
 - [ ] **FR-AGENT-2** Given a child Agent, when it tries to spawn, then it is refused as a child.
@@ -733,7 +785,7 @@ that project 2 turns into a Gherkin scenario under `arch/features/`.
 - [ ] **FR-AGENT-5** Given an Agent with three messages of history, when it is killed and restarted under the same name, then its history has three messages.
 - [ ] **FR-AGENT-6** Given two Agents started with different performers, when each is prompted, then each uses its own performer and neither sees the other's history.
 
-### Events
+### Events criteria
 
 - [ ] **FR-EVENT-1** Given any dispatched call, when it completes, then an Event with topic, type, source, id, and data is on the bus.
 - [ ] **FR-EVENT-2** Given Events emitted before a restart, when the durable log is queried after, then they are returned by agent and by time.
@@ -742,11 +794,11 @@ that project 2 turns into a Gherkin scenario under `arch/features/`.
 - [ ] **FR-EVENT-5** Given a rule that emits on system.config.network, when it fires, then the Event's source names the rule and the same runtime does not fire on it.
 - [ ] **FR-EVENT-6** Given two runtimes whose rules emit to each other, when one fires, then the chain stops at the hop limit and the log says so once.
 
-### Operational
+### Operational criteria
 
 - [ ] **FR-OPS-1** Given no configuration, when the application starts, then the default performer is a local private model server.
 - [ ] **FR-OPS-2** Given a running shim, when its process is killed, then the runtime stays up and the shim is restarted.
-- [ ] **FR-OPS-3** Given a started service, when its address is needed, then it is found by name in the service registry and not from a fixed port.
+- [ ] **FR-OPS-3** Given a generate performer on the network, when an Agent needs one, then it is found through Discovery and not from a fixed address.
 - [ ] **FR-OPS-4** Given the release build, when it runs in its container image, then the application starts.
 - [ ] **FR-OPS-5** Given a crashed MCP connection, when it restarts, then no Agent, Tuple space, or shim restarted with it.
 
@@ -760,7 +812,10 @@ that project 2 turns into a Gherkin scenario under `arch/features/`.
    as Vocabulary only and writes the Agents requirements from the
    2026-04-11 spec as designed, by Ian's decision of 2026-11-26. The next
    revision should decide whether Job, Plan, and Scheduler become
-   requirements.
+   requirements. One requirement waits on that decision and is recorded here
+   rather than numbered: where a task is deterministic, the orchestrator
+   dispatches to a tool and not to an LLM (extract "Know when not to use the
+   LLM", 2026-05-19).
 2. **Term collision: Policy.** In
    `docs/superpowers/specs/2026-04-11-agent-orchestration-design.md` the word
    means the allowed-tools whitelist; `2026-05-03-tool-discovery-design.md`
@@ -788,6 +843,7 @@ that project 2 turns into a Gherkin scenario under `arch/features/`.
    migrates; no date is set.
 9. **Session management, cross-runtime messaging, retrieval.** Listed open
    since the gaps note of 2026-04; none has a spec.
+
 ## Release Plan
 
 Status re-verified on 2026-11-26 by opening the named file, not copied from
@@ -796,13 +852,13 @@ stale.
 
 | Item | Source | Status | Verified against |
 | --- | --- | --- | --- |
-| Tool substrate: ads, kinds, bindings, policy, dispatcher, discovery | FR-SUB-1 to FR-SUB-12 | Done | `lib/llmagent/tool/dispatcher.ex` |
+| Tool substrate: ads, kinds, bindings, policy, dispatcher, discovery | FR-SUB-1 to FR-SUB-12 | Done, drift open (ISSUES.md: blast_radius; MCP on legacy registry) | `lib/llmagent/tool/dispatcher.ex` |
 | Tuple space | FR-COORD-1 to FR-COORD-5 | Done | `lib/llmagent/tuple_space/space.ex` |
 | Tool access control | FR-SUB-9, FR-SUB-10 | Done | `lib/llmagent/tool/policy.ex` |
-| Agent orchestration | FR-AGENT-1 to FR-AGENT-6 | Done | `lib/tools/agent.ex` |
-| MCP client | FR-PERF-2, FR-PERF-3 | Done | `lib/llmagent/mcp/connection.ex` |
+| Agent orchestration | FR-AGENT-1 to FR-AGENT-6 | Done, drift open (ISSUES.md: agents pin performer; child Loadout widening) | `lib/LLMAgent.ex` |
+| MCP client | FR-PERF-2, FR-PERF-3 | Done, drift open (ISSUES.md: MCP on legacy registry) | `lib/llmagent/mcp/connection.ex` |
 | Exec binding adapter | FR-PERF-4 | Done | `lib/llmagent/tool/adapter/exec.ex` |
-| mDNS LLM discovery | FR-PERF-5 | Done | `lib/llmagent/discovery/port_adapter.ex` |
+| mDNS LLM discovery | FR-PERF-5 | Done, drift open (ISSUES.md: agents pin performer) | `lib/llmagent/discovery/port_adapter.ex` |
 | Introspection verbs and describe | FR-INTRO-1 to FR-INTRO-6 | Done | `lib/llmagent/anemos.ex` |
 | Events into and out of a rules runtime | FR-EVENT-4 to FR-EVENT-6 | Done | `lib/llmagent/anemos/events.ex` |
 | Streaming (canonical turn, codecs, stream events) | FR-TURN-1 to FR-TURN-7 | Done | `lib/llmagent/turn.ex` |

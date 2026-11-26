@@ -816,11 +816,12 @@ deny rules, a fidelity floor, or a provenance filter, and `:all` becomes
 
 ### Why it matters
 
-FR-PERF-5 says an LLM endpoint is a generate performer discovered over mDNS
-and never pinned in configuration. FR-AGENT-1 says an Agent holds a Policy
-and dispatches under it. A child spawned with a narrower `allowed_tools` is
-narrower in coordinates only; its parent's fidelity and provenance limits do
-not reach it, which is the authority floor the MRD requires to come first.
+FR-PERF-5 says an LLM endpoint is a generate performer discovered on the
+network and never pinned in configuration. FR-AGENT-1 says an Agent holds a
+Policy and dispatches under it. Because the Policy is rebuilt from a
+coordinate whitelist on each call, a parent's fidelity and provenance limits
+never exist to pass on, which is the authority floor the MRD requires to come
+first. (Whether a child's whitelist is even narrowed is the next entry.)
 
 ### What should change
 
@@ -832,3 +833,38 @@ Policy, which is the path the hub already takes; `api_host` and `llm_client`
 survive only as the default performer's binding when Discovery has no
 generate Ad. Spawning intersects the child's requested Policy with the
 parent's, never widening (FR-AGENT-4).
+
+---
+
+## Spawn gives a child exactly the tools it asks for
+
+**Filed:** 2026-11-26
+**PRD:** FR-AGENT-4
+**Reported from:** PRD drift pass (whole-branch review)
+
+### Symptom
+
+`LLMAgent.Tools.Agent.perform("spawn", ...)` in `lib/tools/agent.ex` starts
+the child with the `tools` list from the spawn arguments as its
+`allowed_tools`. Nothing intersects that list with the parent's
+`allowed_tools`. A root agent restricted to `[:file]` can spawn a child with
+`tools: ["bash", "net"]` and the child gets both.
+
+### Why it matters
+
+FR-AGENT-4 says a child's Loadout is a subset of its parent's and spawning
+never widens it. The 2026-04-11 agent orchestration spec enforces spawn
+depth (a child cannot spawn) but says nothing about narrowing, so this is a
+gap in the design that the PRD closes from the MRD's authority requirement,
+not a regression. Until it is closed, the spawn tool is a privilege
+escalation for any performer that can ask for it.
+
+### What should change
+
+`spawn` computes the child's Loadout as the intersection of the requested
+tools and the parent's, and refuses the spawn, naming the excess, when the
+request asks for more. When agents carry a `%Policy{}` (see "Agents pin a
+generate performer and carry a whitelist, not a Policy"), the same rule
+applies to the Policy: deny rules are inherited, allow rules are
+intersected, and the fidelity floor and provenance filter are at least as
+strict as the parent's.
