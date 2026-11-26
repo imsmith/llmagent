@@ -298,6 +298,39 @@ test prd-models {six aggregates with owners, five cpn-spec flows typed against t
     join $problems "\n"
 } -result {}
 
+test prd-acceptance {every FR has a Given/when/then criterion; release rows verified; sources approved} -constraints [expr {[file exists $prd] && [string first "_Pending._" [section [slurp $prd] "Acceptance Criteria"]] < 0 ? "" : "skipAccept"}] -body {
+    set text [slurp $::prd]
+    set problems {}
+    set defined [lsort -unique [fr_ids [section $text "Functional Requirements"]]]
+    set ac [section $text "Acceptance Criteria"]
+    set cited [lsort -unique [fr_ids $ac]]
+    foreach id $defined { if {$id ni $cited} { lappend problems "$id has no criterion" } }
+    foreach id $cited { if {$id ni $defined} { lappend problems "$id cited but undefined" } }
+    foreach line [split $ac "\n"] {
+        if {![regexp {^- \[ \] \*\*FR-} $line]} continue
+        if {![regexp {Given } $line] || ![regexp {, when } $line] || ![regexp {, then } $line]} {
+            lappend problems "not Given/when/then: [string range $line 0 60]"
+        }
+    }
+    set oq [section $text "Open Questions"]
+    if {![regexp {(?n)^1\. .*2026-05-19} $oq]} { lappend problems "Open Questions entry 1 does not cite the 2026-05-19 essay" }
+    set rp [section $text "Release Plan"]
+    set rows 0
+    foreach line [split $rp "\n"] {
+        if {![regexp {^\| (.+?) \| (.+?) \| (.+?) \| (.+?) \|$} $line -> item src status verified]} continue
+        if {$item eq "Item" || [string match "---*" $item]} continue
+        incr rows
+        set v [string trim $verified "` "]
+        if {$v eq "agento"} continue
+        if {![file exists [file join $::root $v]]} { lappend problems "release row '$item' verified against missing $v" }
+        if {![string match "lib/*" $v] && ![string match "docs/superpowers/specs/*" $v]} { lappend problems "release row '$item' verified against $v (not lib/ or specs/)" }
+    }
+    if {$rows < 8} { lappend problems "only $rows release rows" }
+    set src [section $text Sources]
+    if {![regexp -nocase {approved} $src] || ![regexp {2026-11-26} $src]} { lappend problems "Sources lacks the approved-2026-11-26 line" }
+    join $problems "\n"
+} -result {}
+
 # tcltest exits 0 even when tests fail; make failure visible to make(1).
 proc ::tcltest::cleanupTestsHook {} {
     if {$::tcltest::numTests(Failed) > 0} { exit 1 }

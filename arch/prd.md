@@ -669,26 +669,180 @@ transition satisfy-read {
 
 ## Acceptance Criteria
 
-_Pending._
+One criterion per requirement, in the Vocabulary, each a Given/when/then
+that project 2 turns into a Gherkin scenario under `arch/features/`.
+
+### Tool substrate
+
+- [ ] **FR-SUB-1** Given a native tool, when its Ad is read, then it carries a coordinate, kinds, a binding, and operational, constraint, and affordance layers.
+- [ ] **FR-SUB-2** Given three Ads under resource.net.* and a query for resource.net.*, when Discovery is asked, then all three are returned ranked and none is merged or silently chosen.
+- [ ] **FR-SUB-3** Given an authoritative Ad and a trained Ad for one coordinate, when Discovery ranks them, then the authoritative Ad is first.
+- [ ] **FR-SUB-4** Given one Ad registered directly and the same Ad announced through the Tuple space, when both are stored, then they differ only in lease.
+- [ ] **FR-SUB-5** Given a subscriber on resource.*, when an Ad for resource.net is added and then removed, then the subscriber hears added and removed, and hears nothing after it exits.
+- [ ] **FR-SUB-6** Given a new Kind registered as data, when an Ad declares it, then the Ad is callable without a runtime release.
+- [ ] **FR-SUB-7** Given a new Binding adapter registered as data, when an Ad uses that binding, then the Dispatcher reaches it.
+- [ ] **FR-SUB-8** Given a permitted call, when the Dispatcher runs, then resolve, trust check, kind check, adapter lookup, invoke, and telemetry happen in that order and an Event records the call.
+- [ ] **FR-SUB-9** Given a Policy that allows resource.* and denies resource.net, when a call to resource.net is dispatched, then it is refused as an explicit deny.
+- [ ] **FR-SUB-10** Given a call with no Policy, when it is dispatched, then it is refused.
+- [ ] **FR-SUB-11** Given an Ad whose action declares a system blast radius and a Policy that allows it, when the call is dispatched, then blast radius alone does not refuse it.
+- [ ] **FR-SUB-12** Given a shim line whose meta says extraction is incomplete, when it is decoded, then the resulting Ad still says extraction is incomplete.
+
+### Performers
+
+- [ ] **FR-PERF-1** Given a module that publishes an Ad declaring query, when it is registered, then the query callbacks are what the Dispatcher calls.
+- [ ] **FR-PERF-2** Given an MCP tool and a native tool, when each is dispatched, then both pass the Dispatcher, return the same result shape, and emit the same Events.
+- [ ] **FR-PERF-3** Given a connected MCP server, when the connection drops, then its Ads leave Discovery.
+- [ ] **FR-PERF-4** Given a discovered command with arity two, when it is called with three arguments, then the exec adapter refuses before executing anything.
+- [ ] **FR-PERF-5** Given a llama.cpp server advertising on the LAN, when the mDNS shim sees it, then a generate Ad appears in Discovery without any configuration edit.
+- [ ] **FR-PERF-6** Given a client behaviour other than the default, when an Agent is started with it, then generates go through that client.
+- [ ] **FR-PERF-7** Given a task to hash a file, when the orchestrator plans it, then a hash tool is dispatched and no LLM is called.
+
+### Introspection
+
+- [ ] **FR-INTRO-1** Given an Ad at resource.net with action ping, when a rule names RESOURCE_NET ping with a host, then the ping action is dispatched with that argument.
+- [ ] **FR-INTRO-2** Given a tool declaring query and action, when a rule calls it, then the query Kind is tried first and action only if query yields.
+- [ ] **FR-INTRO-3** Given a tool that sleeps past the deadline, when a rule calls it, then the rule receives an error and the dispatcher keeps running.
+- [ ] **FR-INTRO-4** Given a tool name, when describe is called, then the answer has a look, a recon, and choices.
+- [ ] **FR-INTRO-5** Given Discovery stopped, when describe is called, then the look says no tool is advertising under that name.
+- [ ] **FR-INTRO-6** Given an attachment with two Ads, when its verbs are listed, then each verb shows coordinate, kinds, idempotency, and blast radius.
+
+### Turn and codecs
+
+- [ ] **FR-TURN-1** Given an Anthropic request with unknown top-level fields, when it is decoded, then those fields are in the Turn's extra and nothing else is lost.
+- [ ] **FR-TURN-2** Given a request with a content block of unknown type in a user message, when it is decoded, then the response is an error naming the block type.
+- [ ] **FR-TURN-3** Given a Turn, when it is encoded for OpenAI Chat and decoded again, then the messages, tools, and parameters round-trip.
+- [ ] **FR-TURN-4** Given an Anthropic client and an Anthropic performer, when a Turn with cache control passes, then cache control arrives at the performer; and given an OpenAI performer instead, then it is dropped.
+- [ ] **FR-TURN-5** Given a streaming generate, when the performer sends tokens, then the client receives start, text deltas, block stop, and stop in its own wire form.
+- [ ] **FR-TURN-6** Given a hub whose Policy denies compute.llm.chat, when a generate is requested, then it is refused and no performer is contacted.
+- [ ] **FR-TURN-7** Given a request with a field no Codec knows, when it is decoded, then it is not refused.
+
+### Coordination
+
+- [ ] **FR-COORD-1** Given an empty space, when a tuple is written and then taken, then the take returns it and the space is empty again.
+- [ ] **FR-COORD-2** Given one waiting take and one waiting read on the same pattern, when a matching tuple is written, then the take is satisfied first.
+- [ ] **FR-COORD-3** Given a named space is created and destroyed, when spaces are listed, then it appears and then does not.
+- [ ] **FR-COORD-4** Given a subscriber on tuple space Events, when a tuple is written and then read, then one Event arrives for the write and none for the read.
+- [ ] **FR-COORD-5** Given an Agent, when it writes a tuple through the tool as an array, then another Agent can take it with a pattern array containing a wildcard.
+
+### Agents
+
+- [ ] **FR-AGENT-1** Given an Agent with a Policy that denies resource.proc, when its performer requests a resource.proc call, then the Dispatcher refuses it and the refusal is in the Agent's history.
+- [ ] **FR-AGENT-2** Given a child Agent, when it tries to spawn, then it is refused as a child.
+- [ ] **FR-AGENT-3** Given a root Agent spawning asynchronously, when the child finishes, then its result is a tuple in the default space and the child is gone.
+- [ ] **FR-AGENT-4** Given a parent whose Loadout lacks resource.net, when it spawns a child asking for resource.net, then the child's Loadout still lacks it.
+- [ ] **FR-AGENT-5** Given an Agent with three messages of history, when it is killed and restarted under the same name, then its history has three messages.
+- [ ] **FR-AGENT-6** Given two Agents started with different performers, when each is prompted, then each uses its own performer and neither sees the other's history.
+
+### Events
+
+- [ ] **FR-EVENT-1** Given any dispatched call, when it completes, then an Event with topic, type, source, id, and data is on the bus.
+- [ ] **FR-EVENT-2** Given Events emitted before a restart, when the durable log is queried after, then they are returned by agent and by time.
+- [ ] **FR-EVENT-3** Given a subscriber on every topic, when any Event is emitted, then the subscriber receives it.
+- [ ] **FR-EVENT-4** Given a rule in context tool.inotify waiting on TOOL_INOTIFY_EVENT, when inotify emits, then the rule fires with the topic as its context path.
+- [ ] **FR-EVENT-5** Given a rule that emits on system.config.network, when it fires, then the Event's source names the rule and the same runtime does not fire on it.
+- [ ] **FR-EVENT-6** Given two runtimes whose rules emit to each other, when one fires, then the chain stops at the hop limit and the log says so once.
+
+### Operational
+
+- [ ] **FR-OPS-1** Given no configuration, when the application starts, then the default performer is a local private model server.
+- [ ] **FR-OPS-2** Given a running shim, when its process is killed, then the runtime stays up and the shim is restarted.
+- [ ] **FR-OPS-3** Given a started service, when its address is needed, then it is found by name in the service registry and not from a fixed port.
+- [ ] **FR-OPS-4** Given the release build, when it runs in its container image, then the application starts.
+- [ ] **FR-OPS-5** Given a crashed MCP connection, when it restarts, then no Agent, Tuple space, or shim restarted with it.
 
 ## Open Questions
 
-- Term collision: *Policy* in `docs/superpowers/specs/2026-04-11-agent-orchestration-design.md`
-  means the `allowed_tools` whitelist; `2026-05-03-tool-discovery-design.md`
-  generalizes it to a structured Policy. The later meaning is this
-  document's.
-- Term collision: *Kind* in `docs/superpowers/specs/2026-05-07-mdns-llm-discovery.md`
-  counts six canonical kinds; `generate` was added later and the code has
-  seven. Seven is this document's.
-- Term collision: *Agent* in `docs/superpowers/specs/2026-05-19-native-function-calling.md`
-  is the LLM choosing endpoints. That spec is superseded by the essay of the
-  same date; here an agent is a supervised process and the LLM is a
-  performer.
-
+1. **The agent loop's shape.** The brainstorming essay of 2026-05-19
+   (`arch/2026-05-19-orchestration-and-the-role-of-llms.md`) argues that the
+   prompt-to-LLM-to-dispatch loop the Agents subsystem describes is the
+   inverted framing: orchestration should schedule tasks to performers and
+   the LLM should be one of them. This document keeps the orchestration frame
+   as Vocabulary only and writes the Agents requirements from the
+   2026-04-11 spec as designed, by Ian's decision of 2026-11-26. The next
+   revision should decide whether Job, Plan, and Scheduler become
+   requirements.
+2. **Term collision: Policy.** In
+   `docs/superpowers/specs/2026-04-11-agent-orchestration-design.md` the word
+   means the allowed-tools whitelist; `2026-05-03-tool-discovery-design.md`
+   generalizes it to a structured Policy. The later meaning is this
+   document's.
+3. **Term collision: Kind.** `docs/superpowers/specs/2026-05-07-mdns-llm-discovery.md`
+   counts six canonical kinds; generate was added later and the code has
+   seven. Seven is this document's.
+4. **Term collision: Agent.** In
+   `docs/superpowers/specs/2026-05-19-native-function-calling.md` the agent
+   is the LLM choosing endpoints. That spec is superseded by the essay of the
+   same date; here an agent is a supervised process and the LLM is a
+   performer.
+5. **Model quality at the hub.** Small local models are weak at a twenty-tool
+   loadout and some have no tool-calling template. The hub cannot fix that;
+   which model a host serves is the operator's choice.
+6. **Slot contention.** Coding clients issue background requests in parallel
+   with the main one and slots per host are finite. Routing background
+   traffic to a second host mitigates it; queueing is not designed.
+7. **Reasoning signatures across protocols.** Reasoning blocks in the performer's
+   prior messages are dropped when a Turn crosses protocols. A performer
+   that requires them may refuse, and the hub returns that refusal as it is.
+8. **The legacy tool registry.** The pre-substrate registry and the
+   substrate coexist. The spec said the legacy path goes when the last tool
+   migrates; no date is set.
+9. **Session management, cross-runtime messaging, retrieval.** Listed open
+   since the gaps note of 2026-04; none has a spec.
 ## Release Plan
 
-_Pending._
+Status re-verified on 2026-11-26 by opening the named file, not copied from
+`arch/Remaining gaps, roughly ordered by impact.md`, whose status column is
+stale.
+
+| Item | Source | Status | Verified against |
+| --- | --- | --- | --- |
+| Tool substrate: ads, kinds, bindings, policy, dispatcher, discovery | FR-SUB-1 to FR-SUB-12 | Done | `lib/llmagent/tool/dispatcher.ex` |
+| Tuple space | FR-COORD-1 to FR-COORD-5 | Done | `lib/llmagent/tuple_space/space.ex` |
+| Tool access control | FR-SUB-9, FR-SUB-10 | Done | `lib/llmagent/tool/policy.ex` |
+| Agent orchestration | FR-AGENT-1 to FR-AGENT-6 | Done | `lib/tools/agent.ex` |
+| MCP client | FR-PERF-2, FR-PERF-3 | Done | `lib/llmagent/mcp/connection.ex` |
+| Exec binding adapter | FR-PERF-4 | Done | `lib/llmagent/tool/adapter/exec.ex` |
+| mDNS LLM discovery | FR-PERF-5 | Done | `lib/llmagent/discovery/port_adapter.ex` |
+| Introspection verbs and describe | FR-INTRO-1 to FR-INTRO-6 | Done | `lib/llmagent/anemos.ex` |
+| Events into and out of a rules runtime | FR-EVENT-4 to FR-EVENT-6 | Done | `lib/llmagent/anemos/events.ex` |
+| Streaming (canonical turn, codecs, stream events) | FR-TURN-1 to FR-TURN-7 | Done | `lib/llmagent/turn.ex` |
+| Extension model: substrate | FR-SUB-6, FR-SUB-7 | Done | `lib/llmagent/tool/kinds.ex` |
+| Extension model: legacy registry retired | Open Question 8 | Open | `lib/tools.ex` |
+| Hub sub-project 1, hub half | consumer milestone | Code merged; service not installed | agento |
+| Hub sub-project 2: substrate tools as MCP to clients | consumer milestone | Not started | agento |
+| Hub sub-project 3: folding, stored actions, server-run tools | consumer milestone | Not started | agento |
+| Session management | Open Question 9 | Open | `docs/superpowers/specs/2026-10-02-private-llm-hub-design.md` |
+| Chain/pipeline abstraction | Open Question 1 | Superseded by the orchestration frame | `docs/superpowers/specs/2026-05-19-native-function-calling.md` |
+| Cross-runtime messaging (NATS) | Open Question 9 | Open | `docs/superpowers/specs/2026-10-02-anemos-events-design.md` |
+| Retrieval | Open Question 9 | Open | `docs/superpowers/specs/2026-10-02-private-llm-hub-design.md` |
+| DSL macros | none | Deferred | `docs/superpowers/specs/2026-05-19-native-function-calling.md` |
 
 ## Sources
 
-_Pending._
+The Vocabulary definitions are this document's own, approved by Ian on
+2026-11-26 in
+`docs/superpowers/specs/2026-11-26-retroactive-mrd-prd-design.md`. The
+dialogue rule from `arch/mrd.md` applies: in the two `arch/` transcripts,
+Ian's turns are the source and the model's elaborations are cited as
+elaboration, never as Ian's words. Full quotations are in
+`docs/superpowers/plans/2026-11-26-mrd-prd-source-extract.md`.
+
+| Claim | Source | Date | Speaker |
+| --- | --- | --- | --- |
+| Orchestration is scheduling tasks to performers | `arch/2026-05-19-orchestration-and-the-role-of-llms.md` | 2026-05-19 | ian |
+| LLMs are the help, not the stars | `arch/2026-05-19-orchestration-and-the-role-of-llms.md` | 2026-05-19 | ian |
+| The stack: job, orchestrator, plan, scheduler, task, performer | `arch/2026-05-19-orchestration-and-the-role-of-llms.md` | 2026-05-19 | model |
+| Agents perform jobs under policy, within context | `arch/jobs are to tasks as policy is to rules.md` | 2026-03-21 | ian |
+| Feature inventory | `arch/Remaining gaps, roughly ordered by impact.md` | 2026-04 | ian |
+| Tuple space is the BEAM differentiator for coordination | `docs/superpowers/specs/2026-04-10-tuple-space-design.md` | 2026-04-10 | ian |
+| Agent orchestration: composable primitives, not a monolith | `docs/superpowers/specs/2026-04-11-agent-orchestration-design.md` | 2026-04-11 | ian |
+| MCP tools dispatch identically to native tools | `docs/superpowers/specs/2026-04-10-mcp-client-design.md` | 2026-04-10 | ian |
+| Tool discovery is service discovery, done seriously | `docs/superpowers/specs/2026-05-03-tool-discovery-design.md` | 2026-05-03 | ian |
+| LLM endpoints are discovered, not configured | `docs/superpowers/specs/2026-05-07-mdns-llm-discovery.md` | 2026-05-07 | ian |
+| Native function calling was the inverted framing | `docs/superpowers/specs/2026-05-19-native-function-calling.md` | 2026-05-19 | ian |
+| Discovered local commands must be invokable through a binding adapter | `docs/superpowers/specs/2026-08-05-exec-binding-adapter-design.md` | 2026-08-05 | ian |
+| Policies act through substrate tools under the dispatcher | `docs/superpowers/specs/2026-10-02-anemos-verbs-design.md` | 2026-10-02 | ian |
+| Every emit is a message; every when is a subscription | `docs/superpowers/specs/2026-10-02-anemos-events-design.md` | 2026-10-02 | ian |
+| The hub: one always-on service, every turn under a Policy | `docs/superpowers/specs/2026-10-02-private-llm-hub-design.md` | 2026-10-02 | ian |
+| Known drift already recorded | `ISSUES.md` | 2026-08-04 | ian |
+| Skeleton and tone | `~/github/comn/arch/prd.md` | 2026 | ian |
