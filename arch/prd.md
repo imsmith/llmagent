@@ -232,11 +232,440 @@ requirement is withdrawn by marking it, never renumbered.
 
 ## Data Models
 
-_Pending._
+One sketch per aggregate, in the list form `comn/arch/prd.md` uses. Fields
+come from the owning spec, not from the code; where the code differs, an
+HTML comment under the fence records the drift for `ISSUES.md`. Project 2
+turns these into YANG under `arch/data-models/`.
+
+### Ad
+
+Owner: FR-SUB-1. Spec: `2026-05-03-tool-discovery-design.md` §1.
+
+```text
+Ad:
+  - id: string                       # uuid or content hash
+  - coordinate: string               # dotted, e.g. resource.net
+  - kinds: [enum query|action|stream|compute|coordinate|spawn|generate]
+  - binding: {kind: enum module|process|remote|http|mcp|exec, payload: any} | null
+  - operational:
+      actions: map action -> {inputs: schema, outputs: schema, pre: any, post: any}
+  - constraint:
+      auth: any
+      rate: any
+      idempotency: map action -> enum idempotent|non_idempotent|unknown
+      blast_radius: map action -> enum pure|local|system|external|unknown
+      sequencing: any
+      retry: any
+  - affordance:
+      declared: [{intent: string, suits: string, avoid_when: string | null}]
+      learned: [any]                 # shape deferred to trained-ad spec
+      open: boolean
+  - fidelity: enum authoritative|trained|speculative
+  - confidence: float | null
+  - provenance: {source: any, produced_at: datetime, based_on: [string], signature: bytes | null}
+  - lease: enum permanent | {expires_at: datetime}
+  - meta: map                        # honesty signals, e.g. extraction: incomplete
+```
+
+<!-- drift: blast_radius is a per-action map (action -> scope) in the spec and in lib/tools/file.ex, but a flat {scope, ...} map in bin-watch.tcl and Adapter.Exec; ISSUES.md "Two blast_radius shapes coexist repo-wide". -->
+
+### Policy
+
+Owner: FR-SUB-9. Spec: `2026-05-03-tool-discovery-design.md` §6.
+
+```text
+Policy:
+  - allow: [Rule]
+  - deny: [Rule]
+  - require_approval: [Rule]         # refused by the rules attachment at start
+  - fidelity_min: enum authoritative|trained|speculative   # default trained
+  - provenance: {source: [string] | any, signed: boolean} | null
+
+Rule:
+  - coordinate: string               # exact or prefix-glob; "*" is everything
+  - kinds: any | [enum]
+  - actions: any | [string]
+```
+
+### Turn
+
+Owner: FR-TURN-1. Spec: `2026-10-02-private-llm-hub-design.md`, "LLMAgent.Turn".
+
+```text
+Turn:
+  - model: string                    # as the client asked, verbatim
+  - system: [Block]
+  - messages: [Message]
+  - tools: [ToolDef]
+  - tool_choice: enum auto|none|required | {tool: string} | null
+  - params: {max_tokens, temperature, top_p, stop}   # absent keys stay absent
+  - stream: boolean
+  - extra: map                       # protocol fields the model has no word for
+
+Message:
+  - role: enum user|assistant|system
+  - content: [Block]
+  - extra: map
+
+Block (one of):
+  - text: {text: string, extra: map}
+  - image: {source: any, extra: map}
+  - tool_call: {id: string, name: string, input: map, extra: map}
+  - tool_result: {tool_call_id: string, content: [Block], is_error: boolean, extra: map}
+  - reasoning: {text: string, extra: map}   # carries vendor signatures in extra
+
+ToolDef:
+  - name: string
+  - description: string
+  - input_schema: schema
+  - extra: map
+```
+
+### Event
+
+Owner: FR-EVENT-1. Spec: `2026-10-02-anemos-events-design.md`; struct from `comn`.
+
+```text
+Event:
+  - id: string
+  - type: string                     # e.g. tool.call, hub.request
+  - topic: string                    # dotted; also the rules context path
+  - source: any                      # module, {module, runtime}, or rule
+  - timestamp: datetime
+  - data: map                        # payload
+  - schema: string | null
+  - correlation_id: string | null    # inherited by whatever this Event causes
+  - request_id: string | null
+  - version: integer                 # 1
+  - tags: [string]
+```
+
+### Tuple
+
+Owner: FR-COORD-1. Spec: `2026-04-10-tuple-space-design.md`.
+
+```text
+Tuple:
+  - space: string                    # named space; "default" exists at start
+  - elements: [any]                  # ordered; identical tuples may coexist
+
+Pattern:
+  - elements: [any | wildcard]       # "_" on the wire, :_ inside
+```
+
+### AgentState
+
+Owner: FR-AGENT-1. Spec: `2026-04-11-agent-orchestration-design.md`, "Agent State Changes", read with this document's Vocabulary.
+
+```text
+AgentState:
+  - name: string
+  - role: string                     # role prompt key
+  - policy: Policy
+  - loadout: [string]                # coordinates this agent may dispatch to
+  - performer: string                # coordinate of the generate performer
+  - history: [Message]
+  - parent: string | null            # spawning agent; null for root
+```
+
+<!-- drift: lib/LLMAgent.ex state holds allowed_tools (atom list | :all) and api_host/model/llm_client pinned per agent, not a Policy and a discovered generate performer; FR-AGENT-1, FR-PERF-5. -->
 
 ## Action Models
 
-_Pending._
+One sketch per flow in `cpn-spec 1.0` form, as `ex_cpn` parses it. Places
+are typed against the Data Models above as `llmagent:<Aggregate>`. Guards,
+initial markings, and priorities are omitted; project 2 adds them under
+`arch/action-models/`.
+
+### dispatch-under-policy
+
+Spec: `2026-05-03-tool-discovery-design.md` §4.3. FR-SUB-8, FR-SUB-9, FR-SUB-10.
+
+```tcl
+cpn-spec 1.0
+
+yang import llmagent
+
+place call-requested      -type llmagent:Policy
+place ad-resolved         -type llmagent:Ad
+place policy-passed       -type llmagent:Ad
+place kind-checked        -type llmagent:Ad
+place adapter-found       -type llmagent:Ad
+place call-refused        -type llmagent:Event
+place call-done           -type llmagent:Event
+
+transition resolve {
+  in    {call-requested req}
+  out   {ad-resolved $req}
+  label "Coordinate becomes the best Ad under the caller's fidelity floor"
+}
+
+transition refuse-no-policy {
+  in    {call-requested req}
+  out   {call-refused $req}
+  label "No Policy on the call: refuse everything"
+}
+
+transition trust-check {
+  in    {ad-resolved ad}
+  out   {policy-passed $ad}
+  label "No deny matches and an allow matches; fidelity and provenance hold"
+}
+
+transition refuse-by-policy {
+  in    {ad-resolved ad}
+  out   {call-refused $ad}
+  label "Explicit deny, not allowed, fidelity too low, or provenance"
+}
+
+transition kind-check {
+  in    {policy-passed ad}
+  out   {kind-checked $ad}
+  label "Requested Kind is in the Ad's kinds"
+}
+
+transition adapter-lookup {
+  in    {kind-checked ad}
+  out   {adapter-found $ad}
+  label "Binding kind resolves to an adapter"
+}
+
+transition invoke-and-emit {
+  in    {adapter-found ad}
+  out   {call-done $ad}
+  label "Adapter callback runs; telemetry Event carries provenance and fidelity"
+}
+```
+
+### hub-generate-turn
+
+Spec: `2026-10-02-private-llm-hub-design.md`, "Data flow". FR-TURN-3, FR-TURN-5, FR-TURN-6.
+
+```tcl
+cpn-spec 1.0
+
+yang import llmagent
+
+place wire-request        -type llmagent:Turn
+place turn-decoded        -type llmagent:Turn
+place performer-chosen    -type llmagent:Ad
+place turn-dispatched     -type llmagent:Turn
+place stream-event        -type llmagent:Event
+place wire-response       -type llmagent:Turn
+place request-refused     -type llmagent:Event
+
+transition decode {
+  in    {wire-request req}
+  out   {turn-decoded $req}
+  label "Client Codec decodes the vendor request into a Turn; unknown fields go to extra"
+}
+
+transition refuse-unknown-block {
+  in    {wire-request req}
+  out   {request-refused $req}
+  label "A block of unknown type or a vendor server-side tool: 400 naming it"
+}
+
+transition route {
+  in    {turn-decoded turn}
+  out   {performer-chosen $turn}
+  label "Hub picks a generate performer for the requested model"
+}
+
+transition dispatch-generate {
+  in    {performer-chosen ad}
+  out   {turn-dispatched $ad}
+  label "Dispatcher.generate under the hub's Policy"
+}
+
+transition stream {
+  in    {turn-dispatched turn}
+  out   {stream-event $turn}
+  label "Performer Codec yields canonical stream events"
+}
+
+transition encode {
+  in    {stream-event ev}
+  out   {wire-response $ev}
+  label "Client Codec renders each event in its own wire form; extra re-emitted within a protocol"
+}
+```
+
+### tool-discovery-and-registration
+
+Spec: `2026-05-03-tool-discovery-design.md` §5; `2026-05-07-mdns-llm-discovery.md`. FR-SUB-4, FR-SUB-5, FR-PERF-5.
+
+```tcl
+cpn-spec 1.0
+
+yang import llmagent
+
+place shim-line           -type llmagent:Ad
+place ad-decoded          -type llmagent:Ad
+place ad-announced        -type llmagent:Tuple
+place ad-validated        -type llmagent:Ad
+place ad-registered       -type llmagent:Ad
+place ad-expired          -type llmagent:Ad
+place subscriber-told     -type llmagent:Event
+
+transition decode-wire {
+  in    {shim-line line}
+  out   {ad-decoded $line}
+  label "Port adapter decodes one wire line into an Ad, keeping meta"
+}
+
+transition announce {
+  in    {ad-decoded ad}
+  out   {ad-announced $ad}
+  label "Untrusted party writes the Ad to the Tuple space"
+}
+
+transition register-direct {
+  in    {ad-decoded ad}
+  out   {ad-validated $ad}
+  label "Trusted caller registers directly"
+}
+
+transition validate-announced {
+  in    {ad-announced t}
+  out   {ad-validated $t}
+  label "Announcement path validates and produces an identical Ad with an expiring lease"
+}
+
+transition store {
+  in    {ad-validated ad}
+  out   {ad-registered $ad}
+  label "Discovery stores the Ad; several per coordinate are normal"
+}
+
+transition notify {
+  in    {ad-registered ad}
+  out   {subscriber-told $ad}
+  label "Every matching subscriber hears added or updated"
+}
+
+transition renew {
+  in    {ad-registered ad}
+  out   {ad-validated $ad}
+  label "Re-assertion renews the lease; no separate heartbeat"
+}
+
+transition evict {
+  in    {ad-registered ad}
+  out   {ad-expired $ad}
+  label "Lease passes; subscribers hear removed"
+}
+```
+
+### agent-orchestration-loop
+
+Spec: `2026-04-11-agent-orchestration-design.md`. FR-AGENT-1 through FR-AGENT-5.
+
+```tcl
+cpn-spec 1.0
+
+yang import llmagent
+
+place prompt-received     -type llmagent:AgentState
+place turn-built          -type llmagent:Turn
+place reply-received      -type llmagent:Turn
+place tool-call-wanted    -type llmagent:Policy
+place tool-result         -type llmagent:Event
+place child-requested     -type llmagent:AgentState
+place child-result        -type llmagent:Tuple
+place history-appended    -type llmagent:AgentState
+place conversation-done   -type llmagent:AgentState
+
+transition build-turn {
+  in    {prompt-received st}
+  out   {turn-built $st}
+  label "History plus prompt plus Loadout become a Turn"
+}
+
+transition generate {
+  in    {turn-built turn}
+  out   {reply-received $turn}
+  label "Dispatcher.generate against the agent's performer under its Policy"
+}
+
+transition want-tool {
+  in    {reply-received turn}
+  out   {tool-call-wanted $turn}
+  label "Reply contains a tool call"
+}
+
+transition dispatch-tool {
+  in    {tool-call-wanted call}
+  out   {tool-result $call}
+  label "Dispatcher under the agent's Policy; refused calls are results too"
+}
+
+transition spawn-child {
+  in    {tool-call-wanted call}
+  out   {child-requested $call}
+  label "Root agent spawns a child with a narrower Loadout; a child may not"
+}
+
+transition child-finishes {
+  in    {child-requested st}
+  out   {child-result $st}
+  label "Async child writes {agent_result, name, result} to the default space and stops"
+}
+
+transition append-history {
+  in    {tool-result r}
+  out   {history-appended $r}
+  label "Result and Event appended; durable log written"
+}
+
+transition continue {
+  in    {history-appended st}
+  out   {turn-built $st}
+  label "Another generate with the result in history"
+}
+
+transition finish {
+  in    {reply-received turn}
+  out   {conversation-done $turn}
+  label "Reply has no tool call; final message returned"
+}
+```
+
+### tuple-space-handoff
+
+Spec: `2026-04-10-tuple-space-design.md`; `2026-04-11-agent-orchestration-design.md`, "Communication Patterns". FR-COORD-1, FR-COORD-2, FR-COORD-4.
+
+```tcl
+cpn-spec 1.0
+
+yang import llmagent
+
+place producer-ready      -type llmagent:Tuple
+place tuple-written       -type llmagent:Tuple
+place take-waiting        -type llmagent:Tuple
+place read-waiting        -type llmagent:Tuple
+place taken               -type llmagent:Tuple
+place read                -type llmagent:Tuple
+place mutation-event      -type llmagent:Event
+
+transition write {
+  in    {producer-ready t}
+  out   {tuple-written $t} {mutation-event $t}
+  label "out: tuple stored; mutation emits an Event"
+}
+
+transition satisfy-take {
+  in    {tuple-written t} {take-waiting p}
+  out   {taken $t} {mutation-event $t}
+  label "A waiting take wins over a waiting read; tuple removed"
+}
+
+transition satisfy-read {
+  in    {tuple-written t} {read-waiting p}
+  out   {read $t} {tuple-written $t}
+  label "Non-destructive read; tuple stays; no Event"
+}
+```
 
 ## Acceptance Criteria
 

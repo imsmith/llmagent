@@ -153,6 +153,16 @@ proc section {text name {hashes ##}} {
     }
     join $out "\n"
 }
+# Drop fenced code blocks, keeping prose lines only.
+proc prose_only {text} {
+    set out {}
+    set in 0
+    foreach line [split $text "\n"] {
+        if {[regexp {^\s*```} $line]} { set in [expr {!$in}]; continue }
+        if {!$in} { lappend out $line }
+    }
+    join $out "\n"
+}
 proc h2_list {text} {
     set out {}
     foreach {_ h} [regexp -all -inline -line {^## (.+)$} $text] { lappend out $h }
@@ -168,7 +178,8 @@ test prd-skeleton {headings in order, vocabulary complete, forbidden words quara
         if {[string first "**$t**" $vocab] < 0} { lappend problems "vocabulary lacks $t" }
     }
     set quarantine [section $vocab "Words we do not use" ###]
-    set rest [string map [list $quarantine ""] $text]
+    # Fenced blocks are data (wire enums like role=assistant), not prose.
+    set rest [prose_only [string map [list $quarantine ""] $text]]
     foreach w $::forbidden_words {
         if {[regexp -nocase -- "\\y$w\\y" $rest]} { lappend problems "forbidden word outside quarantine: $w" }
     }
@@ -252,6 +263,37 @@ test prd-requirements {eight subsystems, well-formed contiguous FR ids, five NFR
     if {[join [h3_list $nfr] |] ne [join $::nfr_heads |]} { lappend problems "NFR subheadings: [h3_list $nfr]" }
     foreach h $::nfr_heads {
         if {![regexp {NFR-[0-9]+} [section $nfr $h ###]]} { lappend problems "no NFR under $h" }
+    }
+    join $problems "\n"
+} -result {}
+
+set dm_aggregates {Ad Policy Turn Event Tuple AgentState}
+set am_flows {dispatch-under-policy hub-generate-turn tool-discovery-and-registration
+    agent-orchestration-loop tuple-space-handoff}
+
+test prd-models {six aggregates with owners, five cpn-spec flows typed against them} -constraints [expr {[file exists $prd] && [string first "_Pending._" [section [slurp $prd] "Action Models"]] < 0 ? "" : "skipModels"}] -body {
+    set text [slurp $::prd]
+    set problems {}
+    set dm [section $text "Data Models"]
+    if {[join [h3_list $dm] |] ne [join $::dm_aggregates |]} { lappend problems "aggregates: [h3_list $dm]" }
+    set ids [fr_ids [section $text "Functional Requirements"]]
+    foreach a $::dm_aggregates {
+        set body [section $dm $a ###]
+        if {![regexp {Owner: (FR-[A-Z]+-[0-9]+)} $body -> owner]} { lappend problems "$a has no Owner"; continue }
+        if {$owner ni $ids} { lappend problems "$a owner $owner undefined" }
+    }
+    set am [section $text "Action Models"]
+    if {[join [h3_list $am] |] ne [join $::am_flows |]} { lappend problems "flows: [h3_list $am]" }
+    foreach f $::am_flows {
+        set body [section $am $f ###]
+        if {![regexp {```tcl\ncpn-spec 1.0} $body]} { lappend problems "$f fence does not open with cpn-spec 1.0" }
+        foreach {_ ty} [regexp -all -inline -- {-type llmagent:([A-Za-z]+)} $body] {
+            if {$ty ni $::dm_aggregates} { lappend problems "$f place typed $ty" }
+        }
+        set tcount [regexp -all {\ntransition } $body]
+        set lcount [regexp -all {\n\s+label "} $body]
+        if {$tcount == 0} { lappend problems "$f has no transitions" }
+        if {$lcount < $tcount} { lappend problems "$f: $tcount transitions, $lcount labels" }
     }
     join $problems "\n"
 } -result {}
