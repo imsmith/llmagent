@@ -5,7 +5,7 @@ Feature: Agents
   survives a restart with its history. PRD subsystem AGENT, FR-AGENT-1
   through FR-AGENT-6.
 
-  @trace(agent-orchestration-loop:dispatch-tool, agent-orchestration-loop:append-history)
+  @trace(agent-orchestration-loop:want-tool, agent-orchestration-loop:dispatch-tool, agent-orchestration-loop:append-history)
   Scenario: FR-AGENT-1: a refused tool call is still a result in the history
     Given an Agent whose Policy denies resource.proc
     When its performer requests a resource.proc call
@@ -43,3 +43,16 @@ Feature: Agents
     When each is prompted
     Then each generate goes to that Agent's own performer
     And neither Agent's Turn contains the other's history
+
+  @trace(agent-orchestration-loop:continue)
+  Scenario: agent-orchestration-loop: a tool result leads to another generate
+    Given an Agent whose performer requested a tool call that was dispatched
+    When the result is appended to the history
+    Then the Agent generates again with the result in its history
+
+  @trace(agent-orchestration-loop:finish)
+  Scenario: agent-orchestration-loop: a reply with no tool call ends the conversation
+    Given an Agent mid-conversation
+    When the performer's reply contains no tool call
+    Then the reply is returned as the final message
+    And the loop stops

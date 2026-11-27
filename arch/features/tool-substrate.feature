@@ -25,7 +25,7 @@ Feature: Tool substrate
     When Discovery ranks the Ads for resource.net
     Then the authoritative Ad is first
 
-  @trace(tool-discovery-and-registration:register-direct, tool-discovery-and-registration:validate-announced)
+  @trace(tool-discovery-and-registration:register-direct, tool-discovery-and-registration:announce, tool-discovery-and-registration:validate-announced)
   Scenario: FR-SUB-4: direct and announced registration produce the same Ad but for lease
     Given an Ad registered directly by a trusted caller
     And the same Ad announced through the Tuple space by an untrusted party
@@ -86,3 +86,10 @@ Feature: Tool substrate
     Given a shim line whose meta says extraction is incomplete
     When the port adapter decodes it into an Ad
     Then the Ad's meta still says extraction is incomplete
+
+  @trace(tool-discovery-and-registration:renew)
+  Scenario: tool-discovery-and-registration: re-assertion renews the lease and there is no heartbeat
+    Given an Ad announced through the Tuple space with an expiring lease
+    When the same Ad is announced again before the lease passes
+    Then the stored Ad's lease is renewed
+    And no separate heartbeat message was sent or expected
