@@ -1,0 +1,110 @@
+module llmagent-agent-state {
+  yang-version 1.1;
+  namespace "urn:llmagent:agent-state";
+  prefix ag;
+
+  import llmagent-types {
+    prefix lt;
+  }
+
+  organization
+    "llmagent";
+
+  contact
+    "Ian Smith
+     Project repository: https://github.com/imsmith/llmagent";
+
+  description
+    "What an Agent is between turns: its name and role, the Policy it
+     dispatches under, the Loadout it may reach, the generate performer
+     it uses, its history, and its parent. The Policy is referenced by
+     identifier and the performer by coordinate. supervised-child is the
+     shape the supervision-and-ops action model moves: a shim, an MCP
+     connection, an agent or a space under a supervisor (FR-OPS-2,
+     FR-OPS-5).
+
+     Drift: lib/LLMAgent.ex state holds allowed_tools (atom list or :all)
+     and api_host, model and llm_client pinned per agent, not a Policy and
+     a discovered generate performer; FR-AGENT-1, FR-PERF-5. This module
+     models the PRD shape.";
+
+  revision 2026-11-26 {
+    description
+      "Initial revision, from the PRD Data Models sketch of AgentState.";
+    reference
+      "FR-AGENT-1; arch/prd.md, Data Models, AgentState;
+       docs/superpowers/specs/2026-04-11-agent-orchestration-design.md, Agent State Changes";
+  }
+
+  grouping supervised-child {
+    description
+      "One child under a supervisor. restarts counts restarts since the
+       runtime started; last-exit is the reason the last instance left.";
+    leaf name {
+      type string;
+      mandatory true;
+    }
+    leaf kind {
+      type enumeration {
+        enum shim;
+        enum mcp;
+        enum agent;
+        enum space;
+      }
+      mandatory true;
+    }
+    leaf restarts {
+      type uint32;
+      default 0;
+    }
+    leaf last-exit {
+      type string;
+    }
+  }
+
+  container agent-state {
+    leaf name {
+      type string;
+      mandatory true;
+    }
+    leaf role {
+      type string;
+      description
+        "Role prompt key.";
+    }
+    leaf policy-ref {
+      type lt:identifier;
+    }
+    leaf-list loadout {
+      type lt:coordinate;
+      description
+        "Coordinates this agent may dispatch to. A child's is never wider
+         than its parent's (FR-AGENT-4).";
+    }
+    leaf performer {
+      type lt:coordinate;
+      description
+        "Coordinate of the generate performer.";
+    }
+    list history {
+      key "index";
+      leaf index {
+        type uint32;
+      }
+      leaf role {
+        type string;
+      }
+      leaf content {
+        type string;
+        description
+          "A serialised Message (llmagent-turn:message); the subset has
+           no cross-module uses.";
+      }
+    }
+    leaf parent {
+      type string;
+      description
+        "Spawning agent; absent for a root.";
+    }
+  }
+}

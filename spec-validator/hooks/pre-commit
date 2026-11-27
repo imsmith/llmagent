@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# spec-validator/hooks/pre-commit
+# Install: ln -sf ../../spec-validator/hooks/pre-commit .git/hooks/pre-commit
+
+set -euo pipefail
+
+SV="$(dirname "$(readlink -f "$0")")/../../spec-validator/bin/sv"
+
+if [ ! -f spec-manifest.tcl ]; then
+    # No manifest — not a spec-driven project, skip
+    exit 0
+fi
+
+echo "Running spec validator..."
+tclsh "$SV" validate --staged --manifest spec-manifest.tcl

@@ -1,0 +1,59 @@
+module llmagent-tuple {
+  yang-version 1.1;
+  namespace "urn:llmagent:tuple";
+  prefix tup;
+
+  import llmagent-types {
+    prefix lt;
+  }
+
+  organization
+    "llmagent";
+
+  contact
+    "Ian Smith
+     Project repository: https://github.com/imsmith/llmagent";
+
+  description
+    "A tuple in a named space. Elements are ordered and opaque; identical
+     tuples may coexist. The space default exists at start; others are
+     created and destroyed by name (FR-COORD-3).";
+
+  revision 2026-11-26 {
+    description
+      "Initial revision, from the PRD Data Models sketch of Tuple.";
+    reference
+      "FR-COORD-1; arch/prd.md, Data Models, Tuple;
+       docs/superpowers/specs/2026-04-10-tuple-space-design.md";
+  }
+
+  grouping space {
+    description
+      "A named space and when it was created. FR-COORD-3.";
+    leaf name {
+      type string;
+      mandatory true;
+    }
+    leaf created-at {
+      type lt:timestamp;
+    }
+  }
+
+  container tuple {
+    leaf space {
+      type string;
+      default "default";
+    }
+    list elements {
+      key "index";
+      leaf index {
+        type uint32;
+      }
+      leaf value {
+        type string;
+        description
+          "Serialised term; the space does not interpret it.";
+      }
+    }
+  }
+}

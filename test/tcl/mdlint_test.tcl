@@ -333,48 +333,37 @@ test prd-requirements {eight subsystems, well-formed contiguous FR ids, five NFR
     join $problems "\n"
 } -result {}
 
-set dm_aggregates {Ad Policy Turn Event Tuple Pattern AgentState Call ToolCall StreamEvent}
+set dm_aggregates {Types Ad Policy Turn Event Tuple Pattern AgentState Call ToolCall StreamEvent}
 set am_flows {dispatch-under-policy hub-generate-turn tool-discovery-and-registration
-    agent-orchestration-loop tuple-space-handoff}
+              agent-orchestration-loop tuple-space-handoff introspection event-log-and-bus supervision-and-ops}
+proc index_bullets {text} { regexp -all -inline -line {^- \*\*([A-Za-z-]+)\*\* (.*)$} $text }
 
-test prd-models {six aggregates with owners, five cpn-spec flows typed against them} -constraints [expr {[file exists $prd] && [string first "_Pending._" [section [slurp $prd] "Action Models"]] < 0 ? "" : "skipModels"}] -body {
+test prd-models {eleven data-model bullets and eight action-model bullets index real files; no fences remain} -constraints [expr {[file exists $prd] && [string first "_Pending._" [section [slurp $prd] "Action Models"]] < 0 ? "" : "skipModels"}] -body {
     set text [slurp $::prd]
     set problems {}
-    set dm [section $text "Data Models"]
-    if {[join [h3_list $dm] |] ne [join $::dm_aggregates |]} { lappend problems "aggregates: [h3_list $dm]" }
     set ids [fr_ids [section $text "Functional Requirements"]]
-    foreach a $::dm_aggregates {
-        set body [section $dm $a ###]
-        if {![regexp {Owner: (FR-[A-Z]+-[0-9]+)} $body -> owner]} { lappend problems "$a has no Owner"; continue }
-        if {$owner ni $ids} { lappend problems "$a owner $owner undefined" }
+    set dm [section $text "Data Models"]
+    if {[regexp {```} $dm]} { lappend problems "Data Models still has a fence" }
+    set names {}
+    foreach {_ name rest} [index_bullets $dm] {
+        lappend names $name
+        if {![regexp {Owner: (FR-[A-Z]+-[0-9]+|PRD Vocabulary)\.} $rest -> owner]} { lappend problems "$name has no Owner"; continue }
+        if {[string match FR-* $owner] && $owner ni $ids} { lappend problems "$name owner $owner undefined" }
+        if {![regexp {File: `(arch/data-models/[a-z-]+\.yang)`} $rest -> file]} { lappend problems "$name has no File"; continue }
+        if {![file exists [file join $::root $file]]} { lappend problems "$name file $file missing" }
     }
+    if {[join $names |] ne [join $::dm_aggregates |]} { lappend problems "aggregates: $names" }
     set am [section $text "Action Models"]
-    if {[join [h3_list $am] |] ne [join $::am_flows |]} { lappend problems "flows: [h3_list $am]" }
-    foreach f $::am_flows {
-        set body [section $am $f ###]
-        if {![regexp {```tcl\ncpn-spec 1.0} $body]} { lappend problems "$f fence does not open with cpn-spec 1.0" }
-        foreach {_ ty} [regexp -all -inline -- {-type llmagent:([A-Za-z]+)} $body] {
-            if {$ty ni $::dm_aggregates} { lappend problems "$f place typed $ty" }
-        }
-        # Arc typing: a variable bound on an in-arc must flow only to out-places of the same type.
-        array unset ptype
-        foreach {_ pl ty} [regexp -all -inline -- {place ([a-z-]+)\s+-type llmagent:([A-Za-z]+)} $body] { set ptype($pl) $ty }
-        foreach {_ tname tbody} [regexp -all -inline {transition ([a-z-]+) \{([^\}]*)\}} $body] {
-            array unset vtype
-            foreach {_ pl var} [regexp -all -inline {\{([a-z-]+) ([a-z]+)\}} [lindex [regexp -inline {in\s+((?:\{[^\}]*\}\s*)+)} $tbody] 1]] {
-                if {[info exists ptype($pl)]} { set vtype($var) $ptype($pl) }
-            }
-            foreach {_ pl var} [regexp -all -inline {\{([a-z-]+) \$([a-z]+)\}} [lindex [regexp -inline {out\s+((?:\{[^\}]*\}\s*)+)} $tbody] 1]] {
-                if {[info exists vtype($var)] && [info exists ptype($pl)] && $vtype($var) ne $ptype($pl)} {
-                    lappend problems "$f/$tname: \$$var is $vtype($var) but $pl is $ptype($pl)"
-                }
-            }
-        }
-        set tcount [regexp -all {\ntransition } $body]
-        set lcount [regexp -all {\n\s+label "} $body]
-        if {$tcount == 0} { lappend problems "$f has no transitions" }
-        if {$lcount < $tcount} { lappend problems "$f: $tcount transitions, $lcount labels" }
+    if {[regexp {```} $am]} { lappend problems "Action Models still has a fence" }
+    set manifest [slurp [file join $::root arch/spec-manifest.tcl]]
+    set names {}
+    foreach {_ name rest} [index_bullets $am] {
+        lappend names $name
+        if {![regexp {File: `(arch/action-models/([a-z-]+)\.cpn\.tcl)`} $rest -> file key]} { lappend problems "$name has no File"; continue }
+        if {![file exists [file join $::root $file]]} { lappend problems "$name file $file missing" }
+        if {![regexp -line "^\\s+$key\\s+$file\$" $manifest]} { lappend problems "$name is not a manifest cpn key" }
     }
+    if {[join $names |] ne [join $::am_flows |]} { lappend problems "flows: $names" }
     join $problems "\n"
 } -result {}
 
@@ -392,10 +381,14 @@ test prd-acceptance {every FR has a Given/when/then criterion; release rows veri
             lappend problems "not Given/when/then: [string range $line 0 60]"
         }
     }
+    set titles {}
+    foreach f [glob -nocomplain [file join $::root arch features *.feature]] { lappend titles {*}[regexp -all -inline -line {^\s+Scenario: (FR-[A-Z]+-[0-9]+):} [slurp $f]] }
+    foreach id $defined { if {$id ni $titles} { lappend problems "$id has no scenario under arch/features" } }
     set oq [section $text "Open Questions"]
     if {![regexp {(?n)^1\. .*2026-05-19} $oq]} { lappend problems "Open Questions entry 1 does not cite the 2026-05-19 essay" }
     set rp [section $text "Release Plan"]
     set rows 0
+    set spec_rows {}
     foreach line [split $rp "\n"] {
         if {![regexp {^\| (.+?) \| (.+?) \| (.+?) \| (.+?) \|$} $line -> item src status verified]} continue
         if {$item eq "Item" || [string match "---*" $item]} continue
@@ -403,9 +396,14 @@ test prd-acceptance {every FR has a Given/when/then criterion; release rows veri
         set v [string trim $verified "` "]
         if {$v eq "agento"} continue
         if {![file exists [file join $::root $v]]} { lappend problems "release row '$item' verified against missing $v" }
-        if {![string match "lib/*" $v] && ![string match "docs/superpowers/specs/*" $v]} { lappend problems "release row '$item' verified against $v (not lib/ or specs/)" }
+        if {![string match "lib/*" $v] && ![string match "docs/superpowers/specs/*" $v] && ![string match "arch/*" $v]} { lappend problems "release row '$item' verified against $v (not lib/, specs/ or arch/)" }
+        if {$item in {"Data models" "Action models" "Acceptance scenarios"}} {
+            lappend spec_rows $item
+            if {[string trim $status] ne "Done" || $v ne "arch/spec-manifest.tcl"} { lappend problems "release row '$item' must be Done, verified against arch/spec-manifest.tcl" }
+        }
     }
     if {$rows < 8} { lappend problems "only $rows release rows" }
+    foreach want {"Data models" "Action models" "Acceptance scenarios"} { if {$want ni $spec_rows} { lappend problems "release row '$want' missing" } }
     # A row citing an FR that an open ISSUES.md entry names may not say plain Done.
     set drift_ids {}
     foreach {t b} [issue_entries [slurp $::issues]] {

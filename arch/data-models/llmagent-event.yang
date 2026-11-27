@@ -1,0 +1,130 @@
+module llmagent-event {
+  yang-version 1.1;
+  namespace "urn:llmagent:event";
+  prefix evt;
+
+  import llmagent-types {
+    prefix lt;
+  }
+
+  organization
+    "llmagent";
+
+  contact
+    "Ian Smith
+     Project repository: https://github.com/imsmith/llmagent";
+
+  description
+    "The Event: the record of what happened. Every dispatched call, every
+     tuple mutation, every hub request emits one onto the bus (FR-EVENT-1);
+     the durable log keeps them by agent and by time (FR-EVENT-2); a rules
+     runtime receives them with the topic as its context path (FR-EVENT-4).
+     The struct comes from comn (comn-event); this module names the fields
+     llmagent relies on. log-entry and subscription are the shapes the
+     event-log-and-bus action model moves.";
+
+  revision 2026-11-26 {
+    description
+      "Initial revision, from the PRD Data Models sketch of Event.";
+    reference
+      "FR-EVENT-1; arch/prd.md, Data Models, Event;
+       docs/superpowers/specs/2026-10-02-anemos-events-design.md";
+  }
+
+  grouping log-entry {
+    description
+      "One row of the durable log: which Event, for which agent, when,
+       and where in the log. FR-EVENT-2.";
+    leaf event-id {
+      type lt:identifier;
+      mandatory true;
+    }
+    leaf agent {
+      type string;
+    }
+    leaf timestamp {
+      type lt:timestamp;
+      mandatory true;
+    }
+    leaf offset {
+      type uint64;
+      description
+        "Position in the log; monotonic within one runtime.";
+    }
+  }
+
+  grouping subscription {
+    description
+      "A subscriber's standing interest in a topic pattern. The pattern *
+       is every topic (FR-EVENT-3). hops counts rule-to-rule forwarding
+       so a chain stops at the limit (FR-EVENT-6).";
+    leaf topic-pattern {
+      type string;
+      mandatory true;
+    }
+    leaf subscriber {
+      type string;
+      mandatory true;
+      description
+        "A pid, a rules runtime, or a hub route.";
+    }
+    leaf hop-limit {
+      type uint8;
+    }
+  }
+
+  container event {
+    leaf id {
+      type lt:identifier;
+      mandatory true;
+    }
+    leaf type {
+      type lt:event-type;
+      mandatory true;
+    }
+    leaf topic {
+      type string;
+      mandatory true;
+      description
+        "Dotted; also the rules context path.";
+    }
+    leaf source {
+      type string;
+      mandatory true;
+      description
+        "A module, a module and runtime, or a rule. An Event a rule emits
+         names the rule (FR-EVENT-5).";
+    }
+    leaf timestamp {
+      type lt:timestamp;
+      mandatory true;
+    }
+    list data {
+      key "key";
+      leaf key {
+        type string;
+      }
+      leaf value {
+        type string;
+      }
+    }
+    leaf schema {
+      type string;
+    }
+    leaf correlation-id {
+      type lt:identifier;
+      description
+        "Inherited by whatever this Event causes.";
+    }
+    leaf request-id {
+      type lt:identifier;
+    }
+    leaf version {
+      type uint32;
+      default 1;
+    }
+    leaf-list tags {
+      type string;
+    }
+  }
+}

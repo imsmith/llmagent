@@ -1,0 +1,156 @@
+module llmagent-types {
+  yang-version 1.1;
+  namespace "urn:llmagent:types";
+  prefix lt;
+
+  organization
+    "llmagent";
+
+  contact
+    "Ian Smith
+     Project repository: https://github.com/imsmith/llmagent";
+
+  description
+    "Shared type definitions for the llmagent data models. Every
+     enumeration here is a word from the PRD Vocabulary (arch/prd.md):
+     Kind, Binding, Blast radius, fidelity, idempotency, the refusal
+     reasons the Dispatcher reports, and the identifier, timestamp,
+     coordinate and event-type shapes the aggregates share.";
+
+  revision 2026-11-26 {
+    description
+      "Initial revision, lifted from the PRD Vocabulary and Data Models.";
+    reference
+      "arch/prd.md, Vocabulary;
+       docs/superpowers/specs/2026-11-26-spec-stack-design.md";
+  }
+
+  typedef coordinate {
+    type string {
+      pattern '[a-z][a-z0-9_]*(\.[a-z0-9_*]+)*';
+    }
+    description
+      "A dotted tool coordinate such as resource.net or compute.llm.chat.
+       A trailing * segment is a prefix glob in a Policy Rule.";
+  }
+
+  typedef kind {
+    type enumeration {
+      enum query;
+      enum action;
+      enum stream;
+      enum compute;
+      enum coordinate;
+      enum spawn;
+      enum generate;
+    }
+    description
+      "The seven Kinds a Performer may offer. Kinds are registered as data
+       (FR-SUB-6); these seven are the ones the PRD names.";
+  }
+
+  typedef binding-kind {
+    type enumeration {
+      enum module;
+      enum process;
+      enum remote;
+      enum http;
+      enum mcp;
+      enum exec;
+    }
+    description
+      "How the Dispatcher reaches a Performer. Adapters are registered as
+       data (FR-SUB-7); these six are the ones the PRD names.";
+  }
+
+  typedef blast-radius {
+    type enumeration {
+      enum pure;
+      enum local;
+      enum system;
+      enum external;
+      enum unknown;
+    }
+    description
+      "Declared scope of an action's side effects. Reported to the Policy,
+       never decided on by the classifier (FR-SUB-11).";
+  }
+
+  typedef idempotency {
+    type enumeration {
+      enum idempotent;
+      enum non_idempotent;
+      enum unknown;
+    }
+    description
+      "Whether repeating an action is safe.";
+  }
+
+  typedef fidelity {
+    type enumeration {
+      enum authoritative;
+      enum trained;
+      enum speculative;
+    }
+    description
+      "How an Ad came to be: declared by its Performer, learned from use,
+       or guessed. Discovery ranks authoritative first (FR-SUB-3).";
+  }
+
+  typedef refusal {
+    type enumeration {
+      enum explicit_deny;
+      enum not_allowed;
+      enum fidelity_too_low;
+      enum provenance;
+      enum no_policy;
+    }
+    description
+      "Why the Dispatcher refused a call (FR-SUB-9, FR-SUB-10).";
+  }
+
+  typedef outcome {
+    type enumeration {
+      enum ok;
+      enum refused;
+      enum failed;
+    }
+    description
+      "How a dispatched call ended.";
+  }
+
+  typedef identifier {
+    type string {
+      length "1..255";
+    }
+    description
+      "An opaque identifier: a uuid, a content hash, an agent name, or a
+       performer call id. The producer chooses the form.";
+  }
+
+  typedef timestamp {
+    type string {
+      pattern '\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})';
+    }
+    description
+      "An RFC 3339 timestamp with zone.";
+    reference
+      "RFC 3339: Date and Time on the Internet: Timestamps";
+  }
+
+  typedef event-type {
+    type string {
+      pattern '[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*';
+    }
+    description
+      "Event type in domain.action form, as comn-event defines it; for
+       example tool.call or hub.request.";
+  }
+
+  typedef schema {
+    type string;
+    description
+      "A JSON Schema document carried opaque. Codecs and adapters read it;
+       the data model does not interpret it.";
+  }
+}

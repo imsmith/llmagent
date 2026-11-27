@@ -1,0 +1,107 @@
+module llmagent-stream-event {
+  yang-version 1.1;
+  namespace "urn:llmagent:stream-event";
+  prefix se;
+
+  import llmagent-types {
+    prefix lt;
+  }
+
+  organization
+    "llmagent";
+
+  contact
+    "Ian Smith
+     Project repository: https://github.com/imsmith/llmagent";
+
+  description
+    "One canonical stream event, as a performer Codec yields it and a
+     client Codec renders it in its own wire form (FR-TURN-5). Eight
+     types; the validator's YANG subset has no choice statement, so the
+     container carries a type leaf and the union of the variants' fields.";
+
+  revision 2026-11-26 {
+    description
+      "Initial revision, from the PRD Data Models sketch of StreamEvent.";
+    reference
+      "FR-TURN-5; arch/prd.md, Data Models, StreamEvent;
+       docs/superpowers/specs/2026-10-02-private-llm-hub-design.md, Canonical stream events";
+  }
+
+  container stream-event {
+    leaf type {
+      type enumeration {
+        enum start;
+        enum block_start;
+        enum text_delta;
+        enum reasoning_delta;
+        enum tool_args_delta;
+        enum block_stop;
+        enum stop;
+        enum error;
+      }
+      mandatory true;
+    }
+    leaf model {
+      type string;
+      description
+        "start.";
+    }
+    leaf index {
+      type uint32;
+      description
+        "block_start, text_delta, reasoning_delta, tool_args_delta,
+         block_stop.";
+    }
+    leaf block-type {
+      type string;
+      description
+        "block_start.";
+    }
+    leaf id {
+      type lt:identifier;
+      description
+        "block_start, for a tool_call block.";
+    }
+    leaf name {
+      type string;
+      description
+        "block_start, for a tool_call block.";
+    }
+    leaf text {
+      type string;
+      description
+        "text_delta, reasoning_delta.";
+    }
+    leaf json {
+      type string;
+      description
+        "tool_args_delta: a fragment of the arguments document.";
+    }
+    leaf stop-reason {
+      type enumeration {
+        enum end_turn;
+        enum tool_use;
+        enum max_tokens;
+        enum stop_sequence;
+      }
+      description
+        "stop.";
+    }
+    container usage {
+      description
+        "start carries input usage, stop carries the total.";
+      leaf input-tokens {
+        type uint64;
+      }
+      leaf output-tokens {
+        type uint64;
+      }
+    }
+    leaf reason {
+      type string;
+      description
+        "error.";
+    }
+  }
+}

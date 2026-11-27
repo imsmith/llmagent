@@ -1,0 +1,25 @@
+cpn-spec 1.0
+
+yang import testmod
+
+place session       -type testmod:session
+place event_queue   -type testmod:event
+place processed     -type testmod:event
+place error_state   -type testmod:event
+
+init session {}
+init event_queue {}
+
+transition process_event {
+  in    {session s} {event_queue evt}
+  guard {local {$s(is-valid) == 1}}
+  out   {session $s} {processed $evt}
+  label "Process an event from the queue"
+}
+
+transition handle_error {
+  in    {event_queue evt}
+  guard {local {$evt(severity) eq "critical"}}
+  out   {error_state $evt}
+  priority 1
+}

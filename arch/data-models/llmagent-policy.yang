@@ -1,0 +1,75 @@
+module llmagent-policy {
+  yang-version 1.1;
+  namespace "urn:llmagent:policy";
+  prefix pol;
+
+  import llmagent-types {
+    prefix lt;
+  }
+
+  organization
+    "llmagent";
+
+  contact
+    "Ian Smith
+     Project repository: https://github.com/imsmith/llmagent";
+
+  description
+    "The Policy a caller carries: what it may call, what it may not, and
+     the floor it sets on fidelity and provenance. Deny is the default:
+     a call with no Policy is refused (FR-SUB-10), an explicit deny beats
+     an allow (FR-SUB-9).";
+
+  revision 2026-11-26 {
+    description
+      "Initial revision, from the PRD Data Models sketch of Policy.";
+    reference
+      "FR-SUB-9; arch/prd.md, Data Models, Policy;
+       docs/superpowers/specs/2026-05-03-tool-discovery-design.md section 6";
+  }
+
+  grouping rule {
+    description
+      "One Rule: a coordinate, exact or prefix-glob (* is everything),
+       and the Kinds and actions it covers. An empty list means any.";
+    leaf coordinate {
+      type lt:coordinate;
+      mandatory true;
+    }
+    leaf-list kinds {
+      type lt:kind;
+    }
+    leaf-list actions {
+      type string;
+    }
+  }
+
+  container policy {
+    list allow {
+      key "coordinate";
+      uses rule;
+    }
+    list deny {
+      key "coordinate";
+      uses rule;
+    }
+    list require-approval {
+      key "coordinate";
+      description
+        "Refused by the rules attachment at start; kept for the shape.";
+      uses rule;
+    }
+    leaf fidelity-min {
+      type lt:fidelity;
+      default trained;
+    }
+    container provenance {
+      leaf-list source {
+        type string;
+      }
+      leaf signed {
+        type boolean;
+      }
+    }
+  }
+}

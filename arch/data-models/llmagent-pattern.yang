@@ -1,0 +1,55 @@
+module llmagent-pattern {
+  yang-version 1.1;
+  namespace "urn:llmagent:pattern";
+  prefix pat;
+
+  organization
+    "llmagent";
+
+  contact
+    "Ian Smith
+     Project repository: https://github.com/imsmith/llmagent";
+
+  description
+    "A pattern a take or read waits on: a space, an element list where _
+     is a wildcard (:_ inside the runtime), whether the match is
+     destructive, and whether the caller blocks. A waiting take wins over
+     a waiting read (FR-COORD-2).";
+
+  revision 2026-11-26 {
+    description
+      "Initial revision, from the PRD Data Models sketch of Pattern.";
+    reference
+      "FR-COORD-2; arch/prd.md, Data Models, Pattern;
+       docs/superpowers/specs/2026-04-10-tuple-space-design.md, Pattern Matching";
+  }
+
+  container pattern {
+    leaf space {
+      type string;
+      mandatory true;
+    }
+    list elements {
+      key "index";
+      leaf index {
+        type uint32;
+      }
+      leaf value {
+        type string;
+        description
+          "A literal, or _ for the wildcard.";
+      }
+    }
+    leaf mode {
+      type enumeration {
+        enum take;
+        enum read;
+      }
+      mandatory true;
+    }
+    leaf blocking {
+      type boolean;
+      default false;
+    }
+  }
+}

@@ -1,0 +1,278 @@
+module llmagent-ad {
+  yang-version 1.1;
+  namespace "urn:llmagent:ad";
+  prefix ad;
+
+  import llmagent-types {
+    prefix lt;
+  }
+
+  organization
+    "llmagent";
+
+  contact
+    "Ian Smith
+     Project repository: https://github.com/imsmith/llmagent";
+
+  description
+    "The Ad: a tool's self-description. Everything the Dispatcher,
+     Discovery and a Policy need to know about a tool is in its Ad; the
+     tool is never asked twice. Layers: operational (what it does),
+     constraint (what it costs and risks), affordance (when to reach for
+     it), plus provenance, fidelity and a lease.
+
+     Drift: blast_radius is a per-action map (action -> scope) in the spec
+     and in lib/tools/file.ex, but a flat {scope, ...} map in
+     bin-watch.tcl and Adapter.Exec; ISSUES.md 'Two blast_radius shapes
+     coexist repo-wide'. This module models the per-action shape.";
+
+  revision 2026-11-26 {
+    description
+      "Initial revision, from the PRD Data Models sketch of Ad.";
+    reference
+      "FR-SUB-1; arch/prd.md, Data Models, Ad;
+       docs/superpowers/specs/2026-05-03-tool-discovery-design.md section 1";
+  }
+
+  grouping kv {
+    description
+      "An open map carried as key/value pairs. Used for meta, auth, rate,
+       sequencing and retry, whose shapes belong to the adapter.";
+    list entry {
+      key "key";
+      leaf key {
+        type string;
+      }
+      leaf value {
+        type string;
+      }
+    }
+  }
+
+  grouping binding {
+    description
+      "How to reach the Performer. Absent on an Ad that only describes.";
+    leaf binding-kind {
+      type lt:binding-kind;
+      mandatory true;
+    }
+    leaf payload {
+      type string;
+      description
+        "Adapter-specific: a module name, a pid, a URL, an MCP server, an
+         argv. Opaque to the model.";
+    }
+  }
+
+  grouping operational {
+    description
+      "What the tool does: one entry per action.";
+    list action {
+      key "name";
+      leaf name {
+        type string;
+      }
+      leaf inputs {
+        type lt:schema;
+      }
+      leaf outputs {
+        type lt:schema;
+      }
+      leaf pre {
+        type string;
+        description
+          "Precondition, opaque.";
+      }
+      leaf post {
+        type string;
+        description
+          "Postcondition, opaque.";
+      }
+    }
+  }
+
+  grouping constraint {
+    description
+      "What the tool costs and risks. idempotency and blast-radius are
+       per action; the rest is open.";
+    container auth {
+      uses kv;
+    }
+    container rate {
+      uses kv;
+    }
+    list idempotency {
+      key "action";
+      leaf action {
+        type string;
+      }
+      leaf value {
+        type lt:idempotency;
+      }
+    }
+    list blast-radius {
+      key "action";
+      leaf action {
+        type string;
+      }
+      leaf scope {
+        type lt:blast-radius;
+      }
+    }
+    container sequencing {
+      uses kv;
+    }
+    container retry {
+      uses kv;
+    }
+  }
+
+  grouping affordance {
+    description
+      "When to reach for the tool: declared by the author, learned from
+       use, and whether the list is open.";
+    list declared {
+      key "intent";
+      leaf intent {
+        type string;
+      }
+      leaf suits {
+        type string;
+      }
+      leaf avoid-when {
+        type string;
+      }
+    }
+    leaf-list learned {
+      type string;
+      description
+        "Shape deferred to the trained-ad spec.";
+    }
+    leaf open {
+      type boolean;
+    }
+  }
+
+  grouping provenance {
+    description
+      "Where the Ad came from and what it was based on.";
+    leaf source {
+      type string;
+    }
+    leaf produced-at {
+      type lt:timestamp;
+    }
+    leaf-list based-on {
+      type string;
+    }
+    leaf signature {
+      type binary;
+    }
+  }
+
+  grouping lease {
+    description
+      "permanent, or expiring. An announced Ad gets an expiring lease;
+       re-assertion renews it (FR-SUB-4).";
+    leaf permanent {
+      type boolean;
+      default true;
+    }
+    leaf expires-at {
+      type lt:timestamp;
+    }
+  }
+
+  grouping statement {
+    description
+      "What describe answers about a tool: a look (what is advertising,
+       or that nothing is), a recon (what it does and costs) and choices
+       (the actions open to the caller). FR-INTRO-4, FR-INTRO-5.";
+    leaf look {
+      type string;
+    }
+    leaf recon {
+      type string;
+    }
+    leaf-list choices {
+      type string;
+    }
+  }
+
+  grouping describe-request {
+    description
+      "What describe is asked: a tool name, which may or may not be
+       advertising. FR-INTRO-4, FR-INTRO-5.";
+    leaf name {
+      type string;
+      mandatory true;
+    }
+  }
+
+  grouping verb-listing {
+    description
+      "One row of a verb listing: what each verb costs before it is
+       called. FR-INTRO-6.";
+    list verb {
+      key "coordinate";
+      leaf coordinate {
+        type lt:coordinate;
+      }
+      leaf-list kinds {
+        type lt:kind;
+      }
+      leaf idempotency {
+        type lt:idempotency;
+      }
+      leaf blast-radius {
+        type lt:blast-radius;
+      }
+    }
+  }
+
+  container ad {
+    leaf id {
+      type lt:identifier;
+      mandatory true;
+    }
+    leaf coordinate {
+      type lt:coordinate;
+      mandatory true;
+    }
+    leaf-list kinds {
+      type lt:kind;
+    }
+    container binding {
+      uses binding;
+    }
+    container operational {
+      uses operational;
+    }
+    container constraint {
+      uses constraint;
+    }
+    container affordance {
+      uses affordance;
+    }
+    leaf fidelity {
+      type lt:fidelity;
+      mandatory true;
+    }
+    leaf confidence {
+      type decimal64 {
+        fraction-digits 4;
+      }
+    }
+    container provenance {
+      uses provenance;
+    }
+    container lease {
+      uses lease;
+    }
+    container meta {
+      description
+        "Honesty signals, for example extraction: incomplete (FR-SUB-12).";
+      uses kv;
+    }
+  }
+}

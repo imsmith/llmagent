@@ -1,0 +1,55 @@
+module testmod {
+  namespace "urn:test:testmod";
+  prefix tm;
+
+  typedef severity-level {
+    type enumeration {
+      enum low;
+      enum medium;
+      enum high;
+      enum critical;
+    }
+  }
+
+  grouping common-fields {
+    leaf timestamp {
+      type string;
+    }
+    leaf source-ip {
+      type string;
+    }
+  }
+
+  container session {
+    leaf cid {
+      type string;
+      mandatory true;
+    }
+    leaf is-valid {
+      type boolean;
+      default "true";
+    }
+    leaf expiry {
+      type string;
+    }
+  }
+
+  container event {
+    uses common-fields;
+    leaf severity {
+      type severity-level;
+    }
+    leaf message {
+      type string;
+    }
+    list tags {
+      key "name";
+      leaf name {
+        type string;
+      }
+      leaf value {
+        type string;
+      }
+    }
+  }
+}
