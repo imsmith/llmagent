@@ -2,12 +2,12 @@ VERSION ?= 0.3.0
 REGISTRY ?= ghcr.io/imsmith
 IMAGE := $(REGISTRY)/llmagent
 
-.PHONY: build test test-ex test-tcl lint-md release docker-build docker-push docker-run clean
+.PHONY: build test test-ex test-tcl spec lint-md release docker-build docker-push docker-run clean
 
 build:
 	mix deps.get && mix compile
 
-test: test-ex test-tcl
+test: test-ex test-tcl spec
 
 test-ex:
 	mix test
@@ -21,7 +21,11 @@ test-tcl:
 
 # House markdown rules; see scripts/mdlint.tcl.
 lint-md:
-	tclsh scripts/mdlint.tcl arch/mrd.md arch/prd.md ISSUES.md docs/superpowers/specs/2026-11-26-retroactive-mrd-prd-design.md
+	tclsh scripts/mdlint.tcl arch/mrd.md arch/prd.md ISSUES.md docs/superpowers/specs/2026-11-26-retroactive-mrd-prd-design.md docs/superpowers/specs/2026-11-26-spec-stack-design.md
+
+# The spec stack under arch/: manifest, YANG, cpn-spec, Gherkin, traceability. See spec-validator/README.md.
+spec:
+	tclsh spec-validator/bin/sv validate --manifest arch/spec-manifest.tcl --basedir . --pass manifest --pass parse --pass consistency --pass coverage
 
 release:
 	MIX_ENV=prod mix release llmagent
