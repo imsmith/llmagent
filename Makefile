@@ -18,6 +18,7 @@ test-tcl:
 	tclsh test/tcl/avahi_llama_test.tcl
 	tclsh test/tcl/mdlint_test.tcl
 	tclsh test/tcl/spec_validator_suite.tcl
+	tclsh test/tcl/spec_stack_test.tcl
 
 # House markdown rules; see scripts/mdlint.tcl.
 lint-md:

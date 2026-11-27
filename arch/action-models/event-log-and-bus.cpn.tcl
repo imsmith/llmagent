@@ -12,6 +12,7 @@ cpn-spec 1.0
 yang import llmagent-event
 
 place event-emitted       -type llmagent-event:event
+place event-logged        -type llmagent-event:event
 place log-written         -type llmagent-event:log-entry
 place log-answer          -type llmagent-event:log-entry
 place subscriber-held     -type llmagent-event:subscription
@@ -22,19 +23,19 @@ place chain-stopped       -type llmagent-event:event
 
 transition append-log {
   in    {event-emitted e}
-  out   {log-written {}} {event-emitted $e}
+  out   {log-written {}} {event-logged $e}
   label "Events emitted before a restart are in the durable log after it"
 }
 
 transition query-log {
   in    {log-written entry}
-  out   {log-answer $entry}
+  out   {log-answer $entry} {log-written $entry}
   label "The durable log is queried; Events are returned by agent and by time"
 }
 
 transition deliver-to-subscriber {
-  in    {event-emitted e} {subscriber-held sub}
-  out   {event-delivered $e} {subscriber-held $sub}
+  in    {event-logged e} {subscriber-held sub}
+  out   {event-delivered $e} {event-logged $e} {subscriber-held $sub}
   label "A subscriber on every topic receives any Event emitted"
 }
 
@@ -48,6 +49,12 @@ transition emit-from-rule {
   in    {rule-fired e}
   out   {rule-emitted {}}
   label "The Event's source names the rule and the same runtime does not fire on it"
+}
+
+transition relay-under-limit {
+  in    {rule-emitted e}
+  out   {event-emitted $e}
+  label "A rule's Event is an Event: logged and delivered like any other, and another runtime's rule may fire on it while the hop limit holds"
 }
 
 transition stop-at-hop-limit {

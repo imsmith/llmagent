@@ -381,6 +381,9 @@ test prd-acceptance {every FR has a Given/when/then criterion; release rows veri
             lappend problems "not Given/when/then: [string range $line 0 60]"
         }
     }
+    set titles {}
+    foreach f [glob -nocomplain [file join $::root arch features *.feature]] { lappend titles {*}[regexp -all -inline -line {^\s+Scenario: (FR-[A-Z]+-[0-9]+):} [slurp $f]] }
+    foreach id $defined { if {$id ni $titles} { lappend problems "$id has no scenario under arch/features" } }
     set oq [section $text "Open Questions"]
     if {![regexp {(?n)^1\. .*2026-05-19} $oq]} { lappend problems "Open Questions entry 1 does not cite the 2026-05-19 essay" }
     set rp [section $text "Release Plan"]

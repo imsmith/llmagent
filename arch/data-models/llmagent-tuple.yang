@@ -42,7 +42,6 @@ module llmagent-tuple {
   container tuple {
     leaf space {
       type string;
-      mandatory true;
       default "default";
     }
     list elements {

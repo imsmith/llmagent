@@ -5,7 +5,7 @@ Feature: Agents
   survives a restart with its history. PRD subsystem AGENT, FR-AGENT-1
   through FR-AGENT-6.
 
-  @trace(agent-orchestration-loop:want-tool, agent-orchestration-loop:dispatch-tool, agent-orchestration-loop:append-history)
+  @trace(agent-orchestration-loop:want-tool, agent-orchestration-loop:dispatch-tool, dispatch-under-policy:refuse-by-policy, agent-orchestration-loop:append-history)
   Scenario: FR-AGENT-1: a refused tool call is still a result in the history
     Given an Agent whose Policy denies resource.proc
     When its performer requests a resource.proc call

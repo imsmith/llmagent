@@ -37,7 +37,7 @@ Feature: Events
     Then the Event's source names the rule
     And the same runtime does not fire on that Event
 
-  @trace(event-log-and-bus:stop-at-hop-limit)
+  @trace(event-log-and-bus:relay-under-limit, event-log-and-bus:stop-at-hop-limit)
   Scenario: FR-EVENT-6: a chain between runtimes stops at the hop limit
     Given two runtimes whose rules emit to each other
     When one rule fires

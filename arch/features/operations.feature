@@ -16,10 +16,10 @@ Feature: Operations
     Then the runtime stays up
     And the shim is restarted
 
-  @trace(hub-generate-turn:route)
+  @trace(hub-generate-turn:route, agent-orchestration-loop:generate)
   Scenario: FR-OPS-3: a performer is found by Discovery, not by address
     Given a generate performer advertising on the network
-    When an Agent needs a generate performer
+    When an Agent, or the Hub routing a request, needs a generate performer
     Then it is found through Discovery
     And no fixed address is consulted
 

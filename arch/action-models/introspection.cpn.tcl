@@ -15,9 +15,9 @@ place verb-bound          -type llmagent-call:call
 place query-tried         -type llmagent-call:call
 place verb-result         -type llmagent-call:call
 place verb-error          -type llmagent-call:call
-place describe-asked      -type llmagent-ad:ad
+place describe-asked      -type llmagent-ad:describe-request
 place statement           -type llmagent-ad:statement
-place verbs-listed        -type llmagent-ad:statement
+place verbs-listed        -type llmagent-ad:verb-listing
 
 transition bind-verb {
   in    {rule-request req}
@@ -44,19 +44,19 @@ transition cut-off-at-deadline {
 }
 
 transition describe {
-  in    {describe-asked ad}
+  in    {describe-asked req}
   out   {statement {}}
   label "describe answers with a look, a recon, and choices"
 }
 
 transition describe-absent {
-  in    {describe-asked ad}
+  in    {describe-asked req}
   out   {statement {}}
   label "Discovery stopped: the look says no tool is advertising under that name"
 }
 
 transition list-verbs {
-  in    {describe-asked ad}
+  in    {describe-asked req}
   out   {verbs-listed {}}
   label "Each verb shows coordinate, kinds, idempotency, and blast radius"
 }

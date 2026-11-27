@@ -20,13 +20,13 @@ Feature: Turns and codecs
     When the request is decoded
     Then the response is an error naming the block type hologram
 
-  @trace(hub-generate-turn:encode)
+  @trace(hub-generate-turn:dispatch-generate)
   Scenario: FR-TURN-3: a Turn round-trips through the OpenAI Chat codec
     Given a Turn with two messages, one tool, and max_tokens set
-    When it is encoded for OpenAI Chat and decoded again
+    When the performer Codec encodes it for OpenAI Chat during dispatch and the same Codec decodes it again
     Then the messages, tools, and parameters are equal to the original
 
-  @trace(hub-generate-turn:encode)
+  @trace(hub-generate-turn:decode, hub-generate-turn:dispatch-generate)
   Scenario: FR-TURN-4: cache control survives to a like performer and is dropped for another
     Given an Anthropic client sending a Turn with cache control
     When the Turn is sent to an Anthropic performer
@@ -41,7 +41,7 @@ Feature: Turns and codecs
     Then the client receives start, text deltas, block stop, and stop
     And each is in the client's own wire form
 
-  @trace(hub-generate-turn:dispatch-generate)
+  @trace(hub-generate-turn:dispatch-generate, dispatch-under-policy:refuse-by-policy)
   Scenario: FR-TURN-6: a hub Policy that denies the generate coordinate stops the call
     Given a Hub whose Policy denies compute.llm.chat
     When a generate is requested

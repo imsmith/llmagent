@@ -199,6 +199,37 @@ module llmagent-ad {
     }
   }
 
+  grouping describe-request {
+    description
+      "What describe is asked: a tool name, which may or may not be
+       advertising. FR-INTRO-4, FR-INTRO-5.";
+    leaf name {
+      type string;
+      mandatory true;
+    }
+  }
+
+  grouping verb-listing {
+    description
+      "One row of a verb listing: what each verb costs before it is
+       called. FR-INTRO-6.";
+    list verb {
+      key "coordinate";
+      leaf coordinate {
+        type lt:coordinate;
+      }
+      leaf-list kinds {
+        type lt:kind;
+      }
+      leaf idempotency {
+        type lt:idempotency;
+      }
+      leaf blast-radius {
+        type lt:blast-radius;
+      }
+    }
+  }
+
   container ad {
     leaf id {
       type lt:identifier;

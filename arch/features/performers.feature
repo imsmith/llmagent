@@ -24,11 +24,11 @@ Feature: Performers
     When the connection drops
     Then its Ads leave Discovery
 
-  @trace(dispatch-under-policy:adapter-lookup)
+  @trace(dispatch-under-policy:invoke-and-emit)
   Scenario: FR-PERF-4: the exec adapter refuses a wrong arity before executing
     Given a discovered command whose Ad declares arity two
-    When it is called with three arguments
-    Then the exec adapter refuses the call
+    When a call with three arguments reaches the exec adapter
+    Then the adapter refuses the call before executing
     And nothing is executed
 
   @trace(tool-discovery-and-registration:decode-wire, tool-discovery-and-registration:store)

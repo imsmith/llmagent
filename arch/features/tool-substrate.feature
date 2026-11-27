@@ -15,15 +15,15 @@ Feature: Tool substrate
   @trace(dispatch-under-policy:resolve)
   Scenario: FR-SUB-2: a prefix query returns every match, ranked
     Given three Ads registered under resource.net.ping, resource.net.dns, and resource.net.route
-    When Discovery is asked for resource.net.*
-    Then all three Ads are returned in rank order
-    And none is merged with another or silently chosen
+    When the Dispatcher resolves a call to resource.net.*
+    Then all three Ads are candidates, in rank order
+    And none is merged with another, and the one chosen is recorded on the Call
 
   @trace(dispatch-under-policy:resolve)
   Scenario: FR-SUB-3: an authoritative Ad outranks a trained one
     Given an authoritative Ad and a trained Ad both at resource.net
-    When Discovery ranks the Ads for resource.net
-    Then the authoritative Ad is first
+    When the Dispatcher resolves a call to resource.net
+    Then the authoritative Ad ranks first and is the one resolved
 
   @trace(tool-discovery-and-registration:register-direct, tool-discovery-and-registration:announce, tool-discovery-and-registration:validate-announced)
   Scenario: FR-SUB-4: direct and announced registration produce the same Ad but for lease
