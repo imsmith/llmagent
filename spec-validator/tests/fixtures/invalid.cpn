@@ -1,0 +1,9 @@
+cpn-spec 1.0
+
+yang import nonexistent
+
+place bad_place -type nonexistent:no-such-type
+
+transition broken {
+  in {bad_place x}
+}

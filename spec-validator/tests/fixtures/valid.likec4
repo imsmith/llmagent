@@ -1,0 +1,33 @@
+// spec-validator/tests/fixtures/valid.likec4
+specification {
+  element system
+  element container
+  element component
+}
+
+model {
+  system sentinel_integration {
+    title "Sentinel Integration"
+
+    container auth_shim {
+      title "Auth Shim"
+
+      component proxy {
+        title "Function App Proxy"
+      }
+    }
+
+    container ccf {
+      title "CCF Connector"
+
+      component poller {
+        title "RestApiPoller"
+      }
+      component dcr {
+        title "Data Collection Rule"
+      }
+    }
+  }
+
+  sentinel_integration.auth_shim -> sentinel_integration.ccf "sends data"
+}

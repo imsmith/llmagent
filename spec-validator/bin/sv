@@ -1,0 +1,506 @@
+#!/usr/bin/env tclsh
+# spec-validator/bin/sv
+
+set scriptdir [file dirname [file normalize [info script]]]
+set libdir [file join $scriptdir .. lib]
+
+foreach lib [glob -directory $libdir *.tcl] {
+    source $lib
+}
+
+namespace eval ::sv::cmd {
+
+    proc parse_args {arglist} {
+        set opts [dict create passes {} manifest "" basedir "" staged 0]
+        set i 0
+        while {$i < [llength $arglist]} {
+            set arg [lindex $arglist $i]
+            switch $arg {
+                --pass {
+                    incr i
+                    set passes [dict get $opts passes]
+                    lappend passes [lindex $arglist $i]
+                    dict set opts passes $passes
+                }
+                --manifest {
+                    incr i
+                    dict set opts manifest [lindex $arglist $i]
+                }
+                --basedir {
+                    incr i
+                    dict set opts basedir [lindex $arglist $i]
+                }
+                --staged {
+                    dict set opts staged 1
+                }
+            }
+            incr i
+        }
+        return $opts
+    }
+
+    proc find_manifest {opts} {
+        set mpath [dict get $opts manifest]
+        if {$mpath eq ""} {
+            set mpath "spec-manifest.tcl"
+        }
+        if {![file exists $mpath]} {
+            puts stderr "Manifest not found: $mpath"
+            exit 1
+        }
+        return $mpath
+    }
+
+    proc load_specs {manifest basedir} {
+        set yang_mods [dict create]
+        set cpn_nets [dict create]
+        set gherkin_features [dict create]
+        set likec4_diags [dict create]
+
+        dict for {name path} [dict get $manifest yang] {
+            set fullpath [file join $basedir $path]
+            if {[file exists $fullpath]} {
+                dict set yang_mods $name [::sv::yang::parse $fullpath]
+            }
+        }
+        dict for {name path} [dict get $manifest cpn] {
+            set fullpath [file join $basedir $path]
+            if {[file exists $fullpath]} {
+                dict set cpn_nets $name [::sv::cpn::parse $fullpath]
+            }
+        }
+        dict for {name path} [dict get $manifest gherkin] {
+            set fullpath [file join $basedir $path]
+            if {[file exists $fullpath]} {
+                dict set gherkin_features $name [::sv::gherkin::parse $fullpath]
+            }
+        }
+        dict for {name path} [dict get $manifest likec4] {
+            set fullpath [file join $basedir $path]
+            if {[file exists $fullpath]} {
+                dict set likec4_diags $name [::sv::likec4::parse $fullpath]
+            }
+        }
+
+        return [list $yang_mods $cpn_nets $gherkin_features $likec4_diags]
+    }
+
+    proc validate {arglist} {
+        set opts [parse_args $arglist]
+        set mpath [find_manifest $opts]
+        set basedir [dict get $opts basedir]
+        if {$basedir eq ""} {
+            set basedir [file dirname $mpath]
+        }
+
+        set manifest [::sv::manifest::parse $mpath]
+
+        # If --staged, filter to only git-staged files
+        set staged_files [list]
+        if {[dict get $opts staged]} {
+            set staged_files [split [exec git diff --cached --name-only] "\n"]
+        }
+
+        set requested_passes [dict get $opts passes]
+        set all_passes [list manifest parse consistency coverage conformance orphans]
+        if {[llength $requested_passes] == 0} {
+            set requested_passes $all_passes
+        }
+
+        # Always run manifest first
+        if {[lsearch -exact $requested_passes "manifest"] == -1} {
+            set requested_passes [linsert $requested_passes 0 "manifest"]
+        }
+
+        # Pass 0: manifest — check files exist
+        set manifest_errors [list]
+        foreach section {yang cpn likec4 gherkin} {
+            if {[dict exists $manifest $section]} {
+                dict for {name path} [dict get $manifest $section] {
+                    if {[dict get $opts staged] && [lsearch -exact $staged_files $path] == -1} {
+                        continue
+                    }
+                    set fullpath [file join $basedir $path]
+                    if {![file exists $fullpath]} {
+                        lappend manifest_errors "spec file not found: $path ($fullpath)"
+                    }
+                }
+            }
+        }
+        dict for {filepath bindings} [dict get $manifest implementation] {
+            if {[dict get $opts staged] && [lsearch -exact $staged_files $filepath] == -1} {
+                continue
+            }
+            set fullpath [file join $basedir $filepath]
+            if {![file exists $fullpath]} {
+                lappend manifest_errors "implementation file not found: $filepath ($fullpath)"
+            }
+        }
+
+        set results [list]
+        if {[llength $manifest_errors] > 0} {
+            puts [::sv::report::pass_result "manifest" "fail" $manifest_errors]
+            puts "\nValidation failed. Fix manifest errors first."
+            exit 1
+        }
+        lappend results [list manifest ok 0]
+        puts [::sv::report::pass_result "manifest" "ok" {}]
+
+        if {[lsearch -exact $requested_passes "parse"] == -1} {
+            puts [::sv::report::summary $results]
+            return
+        }
+
+        # Load and parse all specs
+        set parse_errors [list]
+        try {
+            lassign [load_specs $manifest $basedir] yang_mods cpn_nets gherkin_features likec4_diags
+        } on error {msg} {
+            lappend parse_errors $msg
+        }
+
+        if {[llength $parse_errors] > 0} {
+            puts [::sv::report::pass_result "parse" "fail" $parse_errors]
+            puts "\nValidation failed at parse."
+            exit 1
+        }
+        lappend results [list parse ok 0]
+        puts [::sv::report::pass_result "parse" "ok" {}]
+
+        if {[lsearch -exact $requested_passes "consistency"] == -1} {
+            puts [::sv::report::summary $results]
+            return
+        }
+
+        # Pass 2: consistency
+        set consistency_errors [list]
+        lappend consistency_errors {*}[::sv::trace::check_cpn_yang $cpn_nets $yang_mods]
+        lappend consistency_errors {*}[::sv::trace::check_gherkin_cpn $gherkin_features $cpn_nets]
+        # LikeC4-YANG check — uses mapping from likec4-element.yaml if present,
+        # otherwise checks that top-level system/container names match YANG module names
+        set likec4_mapping [dict create]
+        dict for {dname diag} $likec4_diags {
+            foreach elem [dict get $diag elements] {
+                set ename [dict get $elem name]
+                # Auto-map: if element name matches a YANG module name, bind them
+                if {[dict exists $yang_mods $ename]} {
+                    dict set likec4_mapping $ename $ename
+                }
+            }
+        }
+        lappend consistency_errors {*}[::sv::trace::check_likec4_yang $likec4_diags $yang_mods $likec4_mapping]
+
+        if {[llength $consistency_errors] > 0} {
+            puts [::sv::report::pass_result "consistency" "fail" $consistency_errors]
+            puts "\nValidation failed at consistency."
+            exit 1
+        }
+        lappend results [list consistency ok 0]
+        puts [::sv::report::pass_result "consistency" "ok" {}]
+
+        if {[lsearch -exact $requested_passes "coverage"] == -1} {
+            puts [::sv::report::summary $results]
+            return
+        }
+
+        # Pass 3: coverage
+        # Behavioural coverage is a hard requirement: every CPN transition
+        # must be covered by at least one Gherkin @trace tag, because a
+        # transition with no scenario is a specified behaviour with no test.
+        # Structural coverage (YANG node -> CPN place) is informational:
+        # most YANG containers describe configuration shape, not runtime
+        # behaviour, and do not belong in an action model.
+        set coverage_errors [list]
+        set coverage_warnings [list]
+        set uncovered_transitions [::sv::trace::cpn_transition_coverage $cpn_nets $gherkin_features]
+        foreach u $uncovered_transitions {
+            lappend coverage_errors "CPN transition '$u' not covered by any Gherkin @trace"
+        }
+        set uncovered_yang [::sv::trace::yang_node_coverage $yang_mods $cpn_nets]
+        foreach u $uncovered_yang {
+            lappend coverage_warnings "YANG node '$u' not referenced by any CPN place (informational)"
+        }
+
+        if {[llength $coverage_errors] > 0} {
+            puts [::sv::report::pass_result "coverage" "fail" $coverage_errors]
+            puts "\nValidation failed at coverage."
+            exit 1
+        }
+        lappend results [list coverage ok 0]
+        if {[llength $coverage_warnings] > 0} {
+            puts [::sv::report::pass_result "coverage" "ok" $coverage_warnings]
+        } else {
+            puts [::sv::report::pass_result "coverage" "ok" {}]
+        }
+
+        if {[lsearch -exact $requested_passes "conformance"] == -1} {
+            puts [::sv::report::summary $results]
+            return
+        }
+
+        # Pass 4: conformance
+        set conformance_errors [list]
+        set conformance_warnings [list]
+        dict for {filepath bindings} [dict get $manifest implementation] {
+            set fullpath [file join $basedir $filepath]
+            set findings [::sv::conform::check_file $fullpath $bindings $yang_mods $cpn_nets]
+            foreach finding $findings {
+                lassign $finding severity msg
+                if {$severity eq "error"} {
+                    lappend conformance_errors "$filepath: $msg"
+                } else {
+                    lappend conformance_warnings "$filepath: $msg"
+                }
+            }
+        }
+
+        if {[llength $conformance_errors] > 0} {
+            puts [::sv::report::pass_result "conformance" "fail" $conformance_errors]
+            puts "\nValidation failed at conformance."
+            exit 1
+        }
+        lappend results [list conformance ok 0]
+        if {[llength $conformance_warnings] > 0} {
+            puts [::sv::report::pass_result "conformance" "ok" $conformance_warnings]
+        } else {
+            puts [::sv::report::pass_result "conformance" "ok" {}]
+        }
+
+        if {[lsearch -exact $requested_passes "orphans"] == -1} {
+            puts [::sv::report::summary $results]
+            return
+        }
+
+        # Pass 5: orphans (bidirectional).
+        # Unbound spec items (e.g. a CPN net with no implementation binding)
+        # are reported as warnings rather than errors. The normal sequence
+        # is spec-first then implement, so a spec that exists but is not yet
+        # implemented is a planned-gap, not a broken state.
+        set orphan_errors [list]
+        set orphan_warnings [list]
+        set unbound [::sv::trace::find_unbound_specs $cpn_nets $manifest]
+        foreach u $unbound {
+            lappend orphan_warnings "CPN net '$u' has no implementation binding yet (expected during spec-first development)"
+        }
+        # Implementation files on disk not in manifest
+        # Scan basedir recursively for code files, excluding test infrastructure,
+        # scratch/, docs/, dotfiles, and spec-validator/ tool directories
+        set exempt_patterns [list "scratch/*" "docs/*" ".*" "spec-validator/*" \
+            "tests/*" "fixtures/*" "*_test.tcl" "run_all.tcl" \
+            "refactor-*.py" "verify-*.sh" "FunctionApp/proxy/__pycache__/*"]
+        set disk_files [list]
+        foreach ext {.py .tcl .ex .exs .json .tf} {
+            set absbase [string trimright [file normalize $basedir] "/"]
+            foreach f [glob -nocomplain -directory $basedir -type f -- *$ext] {
+                set absf [file normalize $f]
+                set relpath [string range $absf [string length "$absbase/"] end]
+                set dominated 0
+                foreach pat $exempt_patterns {
+                    if {[string match $pat $relpath]} {
+                        set dominated 1
+                        break
+                    }
+                }
+                if {!$dominated} {
+                    lappend disk_files $relpath
+                }
+            }
+        }
+        set orphan_files [::sv::trace::find_orphan_files $manifest $disk_files]
+        foreach o $orphan_files {
+            lappend orphan_errors "implementation file '$o' has no manifest entry"
+        }
+
+        if {[llength $orphan_errors] > 0} {
+            puts [::sv::report::pass_result "orphans" "fail" $orphan_errors]
+            puts "\nValidation failed at orphans."
+            exit 1
+        }
+        lappend results [list orphans ok 0]
+        if {[llength $orphan_warnings] > 0} {
+            puts [::sv::report::pass_result "orphans" "ok" $orphan_warnings]
+        } else {
+            puts [::sv::report::pass_result "orphans" "ok" {}]
+        }
+
+        puts [::sv::report::summary $results]
+    }
+
+    proc trace {arglist} {
+        set opts [parse_args $arglist]
+        set subcmd [lindex $arglist 0]
+        set rest [lrange $arglist 1 end]
+        set opts [parse_args $rest]
+        set mpath [find_manifest $opts]
+        set basedir [dict get $opts basedir]
+        if {$basedir eq ""} {
+            set basedir [file dirname $mpath]
+        }
+
+        set manifest [::sv::manifest::parse $mpath]
+        lassign [load_specs $manifest $basedir] yang_mods cpn_nets gherkin_features likec4_diags
+
+        switch $subcmd {
+            show {
+                set matrix [::sv::trace::build_matrix $yang_mods $cpn_nets $likec4_diags $gherkin_features $manifest]
+                puts [::sv::report::trace_matrix $matrix]
+            }
+            gaps {
+                set unbound [::sv::trace::find_unbound_specs $cpn_nets $manifest]
+                puts [::sv::report::gaps $unbound]
+            }
+            orphans {
+                # TODO: scan disk for orphan files
+                puts [::sv::report::orphans {}]
+            }
+            default {
+                puts stderr "Unknown trace subcommand: $subcmd"
+                exit 1
+            }
+        }
+    }
+
+    proc adr {arglist} {
+        if {[llength $arglist] < 2 || [lindex $arglist 0] ne "check"} {
+            puts stderr "Usage: sv adr check <NNNN> \[--manifest path\] \[--basedir path\]"
+            exit 1
+        }
+        set adr_number [lindex $arglist 1]
+        set rest [lrange $arglist 2 end]
+        set opts [parse_args $rest]
+        set mpath [find_manifest $opts]
+        set basedir [dict get $opts basedir]
+        if {$basedir eq ""} {
+            set basedir [file dirname $mpath]
+        }
+
+        set adr_glob "docs/adr/[format %04d $adr_number]-*.md"
+        set files [glob -nocomplain -directory $basedir $adr_glob]
+        if {[llength $files] == 0} {
+            puts stderr "ADR not found: $adr_glob"
+            exit 1
+        }
+        set adr_file [lindex $files 0]
+
+        set fd [open $adr_file r]
+        set content [read $fd]
+        close $fd
+
+        set manifest [::sv::manifest::parse $mpath]
+        lassign [load_specs $manifest $basedir] yang_mods cpn_nets gherkin_features likec4_diags
+
+        set errors [list]
+
+        # Extract Spec Impact table rows: | artifact | item | change | rationale |
+        # Look for rows under each subsection header
+        set sections [dict create \
+            "YANG Data Models" yang \
+            "CPN Action Models" cpn \
+            "LikeC4 Diagrams" likec4 \
+            "Gherkin Acceptance Tests" gherkin]
+
+        set impact_rows [list]
+        set current_type ""
+        foreach line [split $content "\n"] {
+            set trimmed [string trim $line]
+            # Detect section headers
+            dict for {header type} $sections {
+                if {[string match "### $header*" $trimmed]} {
+                    set current_type $type
+                }
+            }
+            # Parse table rows (skip header and separator rows)
+            if {$current_type ne "" && [string index $trimmed 0] eq "|"} {
+                set cells [list]
+                foreach part [split $trimmed "|"] {
+                    set val [string trim $part]
+                    if {$val ne ""} { lappend cells $val }
+                }
+                # Skip header row and separator
+                if {[llength $cells] >= 2 && ![string match "-*" [lindex $cells 0]]} {
+                    set artifact [lindex $cells 0]
+                    set item [lindex $cells 1]
+                    # Skip if it looks like a header (Module, Net, etc.)
+                    if {$artifact ni {Module Net Diagram Feature}} {
+                        lappend impact_rows [list $current_type $artifact $item]
+                    }
+                }
+            }
+            # Reset type when we hit a non-table line after rows
+            if {$current_type ne "" && $trimmed ne "" && [string index $trimmed 0] ne "|" && ![string match "###*" $trimmed]} {
+                set current_type ""
+            }
+        }
+
+        # Validate each impact row references exist in spec stack
+        foreach row $impact_rows {
+            lassign $row type artifact item
+            switch $type {
+                yang {
+                    if {![dict exists $yang_mods $artifact]} {
+                        lappend errors "Spec Impact references YANG module '$artifact' which does not exist"
+                    }
+                }
+                cpn {
+                    if {![dict exists $cpn_nets $artifact]} {
+                        lappend errors "Spec Impact references CPN net '$artifact' which does not exist"
+                    } elseif {$item ne "" && ![dict exists $cpn_nets $artifact transitions $item]} {
+                        lappend errors "Spec Impact references CPN transition '$artifact:$item' which does not exist"
+                    }
+                }
+                gherkin {
+                    if {![dict exists $gherkin_features $artifact]} {
+                        lappend errors "Spec Impact references Gherkin feature '$artifact' which does not exist"
+                    }
+                }
+            }
+        }
+
+        # Check Proposed Amendments section has content for each impact row
+        set amendments_start [string first "## Proposed Amendments" $content]
+        if {$amendments_start == -1} {
+            lappend errors "ADR missing '## Proposed Amendments' section"
+        } else {
+            set amendments_text [string range $content $amendments_start end]
+            foreach row $impact_rows {
+                lassign $row type artifact item
+                # Look for subsection matching artifact:item
+                set pattern "### *${artifact}*${item}*"
+                if {![string match "*$artifact*$item*" $amendments_text]} {
+                    lappend errors "Proposed Amendments missing subsection for $type: $artifact:$item"
+                }
+            }
+            # Check for code blocks in amendments
+            if {[llength $impact_rows] > 0 && ![regexp {```} $amendments_text]} {
+                lappend errors "Proposed Amendments contains no code blocks"
+            }
+        }
+
+        if {[llength $errors] > 0} {
+            puts [::sv::report::pass_result "adr-check" "fail" $errors]
+            exit 1
+        }
+        puts [::sv::report::pass_result "adr-check" "ok" {}]
+    }
+}
+
+proc main {args} {
+    if {[llength $args] == 0} {
+        puts stderr "Usage: sv <command> \[options\]"
+        puts stderr "Commands: validate, trace, adr"
+        exit 1
+    }
+    set cmd [lindex $args 0]
+    set rest [lrange $args 1 end]
+    switch $cmd {
+        validate { ::sv::cmd::validate $rest }
+        trace    { ::sv::cmd::trace $rest }
+        adr      { ::sv::cmd::adr $rest }
+        default  {
+            puts stderr "Unknown command: $cmd"
+            exit 1
+        }
+    }
+}
+
+main {*}$argv

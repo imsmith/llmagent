@@ -1,0 +1,8 @@
+module broken {
+  // missing namespace and prefix
+  container foo {
+    leaf bar {
+      // missing type
+    }
+  }
+}
