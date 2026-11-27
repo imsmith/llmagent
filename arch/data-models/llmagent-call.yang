@@ -1,0 +1,78 @@
+module llmagent-call {
+  yang-version 1.1;
+  namespace "urn:llmagent:call";
+  prefix call;
+
+  import llmagent-types {
+    prefix lt;
+  }
+
+  organization
+    "llmagent";
+
+  contact
+    "Ian Smith
+     Project repository: https://github.com/imsmith/llmagent";
+
+  description
+    "One call through the Dispatcher: what the caller asked for, under
+     which Policy, which Ad it resolved to, and how it ended. The Policy
+     and the Ad are referenced by identifier, not embedded, because the
+     validator resolves groupings only within their own module; a call
+     with has-policy false is refused as no_policy.";
+
+  revision 2026-11-26 {
+    description
+      "Initial revision, from the PRD Data Models sketch of Call.";
+    reference
+      "FR-SUB-8; arch/prd.md, Data Models, Call;
+       docs/superpowers/specs/2026-05-03-tool-discovery-design.md section 4.3";
+  }
+
+  container call {
+    leaf coordinate {
+      type lt:coordinate;
+      mandatory true;
+    }
+    leaf action {
+      type string;
+      mandatory true;
+    }
+    leaf kind {
+      type lt:kind;
+      mandatory true;
+    }
+    list args {
+      key "name";
+      leaf name {
+        type string;
+      }
+      leaf value {
+        type string;
+      }
+    }
+    leaf has-policy {
+      type boolean;
+      mandatory true;
+    }
+    leaf policy-ref {
+      type lt:identifier;
+    }
+    leaf caller {
+      type string;
+      description
+        "An agent name, a rule, or a hub route.";
+    }
+    leaf ad-id {
+      type lt:identifier;
+      description
+        "Set by the Dispatcher once the coordinate resolves.";
+    }
+    leaf outcome {
+      type lt:outcome;
+    }
+    leaf refusal {
+      type lt:refusal;
+    }
+  }
+}
