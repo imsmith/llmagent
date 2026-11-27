@@ -1,0 +1,59 @@
+module llmagent-tool-call {
+  yang-version 1.1;
+  namespace "urn:llmagent:tool-call";
+  prefix tc;
+
+  import llmagent-types {
+    prefix lt;
+  }
+
+  organization
+    "llmagent";
+
+  contact
+    "Ian Smith
+     Project repository: https://github.com/imsmith/llmagent";
+
+  description
+    "A tool call as the performer asked for it and as its result goes
+     back into the Agent's history. A refused dispatch is a result too
+     (FR-AGENT-1): is-error true and the refusal in the result text.";
+
+  revision 2026-11-26 {
+    description
+      "Initial revision, from the PRD Data Models sketch of ToolCall.";
+    reference
+      "FR-AGENT-1; arch/prd.md, Data Models, ToolCall;
+       docs/superpowers/specs/2026-10-02-private-llm-hub-design.md, tool_call and tool_result blocks;
+       docs/superpowers/specs/2026-04-11-agent-orchestration-design.md";
+  }
+
+  container tool-call {
+    leaf id {
+      type lt:identifier;
+      mandatory true;
+      description
+        "The performer's call id.";
+    }
+    leaf name {
+      type string;
+      mandatory true;
+      description
+        "Tool name as the performer said it.";
+    }
+    leaf input {
+      type string;
+      description
+        "Arguments as a JSON document, opaque.";
+    }
+    leaf-list result {
+      type string;
+      description
+        "Result blocks, each serialised; absent until dispatched.";
+    }
+    leaf is-error {
+      type boolean;
+      default false;
+    }
+  }
+}

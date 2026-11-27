@@ -1,0 +1,200 @@
+module llmagent-turn {
+  yang-version 1.1;
+  namespace "urn:llmagent:turn";
+  prefix turn;
+
+  import llmagent-types {
+    prefix lt;
+  }
+
+  organization
+    "llmagent";
+
+  contact
+    "Ian Smith
+     Project repository: https://github.com/imsmith/llmagent";
+
+  description
+    "The canonical Turn: one generate request as the Hub holds it between
+     a client Codec and a performer Codec. Every vendor field a Codec has
+     no word for lands in an extra map and is re-emitted within the same
+     protocol (FR-TURN-1, FR-TURN-7). Blocks are one of five types; the
+     YANG subset the validator parses has no choice statement, so block
+     carries a type leaf and the union of the variants' fields, each
+     optional and meaningful only for its type.";
+
+  revision 2026-11-26 {
+    description
+      "Initial revision, from the PRD Data Models sketch of Turn.";
+    reference
+      "FR-TURN-1; arch/prd.md, Data Models, Turn;
+       docs/superpowers/specs/2026-10-02-private-llm-hub-design.md, LLMAgent.Turn";
+  }
+
+  grouping extra {
+    description
+      "Protocol fields the model has no word for, carried verbatim.";
+    list extra {
+      key "key";
+      leaf key {
+        type string;
+      }
+      leaf value {
+        type string;
+      }
+    }
+  }
+
+  grouping block {
+    description
+      "One content block. type says which fields apply: text uses text;
+       image uses source; tool_call uses id, name and input; tool_result
+       uses tool-call-id, content and is-error; reasoning uses text and
+       carries vendor signatures in extra.";
+    leaf type {
+      type enumeration {
+        enum text;
+        enum image;
+        enum tool_call;
+        enum tool_result;
+        enum reasoning;
+      }
+      mandatory true;
+    }
+    leaf text {
+      type string;
+    }
+    leaf source {
+      type string;
+    }
+    leaf id {
+      type lt:identifier;
+    }
+    leaf name {
+      type string;
+    }
+    leaf input {
+      type string;
+      description
+        "The tool call's arguments as a JSON document, opaque.";
+    }
+    leaf tool-call-id {
+      type lt:identifier;
+    }
+    leaf-list content {
+      type string;
+      description
+        "Nested blocks of a tool_result, each serialised; the subset has
+         no recursive grouping.";
+    }
+    leaf is-error {
+      type boolean;
+    }
+    uses extra;
+  }
+
+  grouping message {
+    description
+      "One message in the conversation. The role enum is wire vocabulary
+       from the vendor protocols, not the PRD's.";
+    leaf role {
+      type enumeration {
+        enum user;
+        enum assistant;
+        enum system;
+      }
+      mandatory true;
+    }
+    list content {
+      key "index";
+      leaf index {
+        type uint32;
+      }
+      uses block;
+    }
+    uses extra;
+  }
+
+  grouping tool-def {
+    description
+      "A tool offered to the performer for this Turn.";
+    leaf name {
+      type string;
+      mandatory true;
+    }
+    leaf description {
+      type string;
+    }
+    leaf input-schema {
+      type lt:schema;
+    }
+    uses extra;
+  }
+
+  container turn {
+    leaf model {
+      type string;
+      mandatory true;
+      description
+        "As the client asked, verbatim.";
+    }
+    list system {
+      key "index";
+      leaf index {
+        type uint32;
+      }
+      uses block;
+    }
+    list messages {
+      key "index";
+      leaf index {
+        type uint32;
+      }
+      uses message;
+    }
+    list tools {
+      key "name";
+      uses tool-def;
+    }
+    container tool-choice {
+      leaf mode {
+        type enumeration {
+          enum auto;
+          enum none;
+          enum required;
+          enum tool;
+        }
+      }
+      leaf tool {
+        type string;
+        description
+          "Set when mode is tool.";
+      }
+    }
+    container params {
+      description
+        "Absent keys stay absent; a Codec never invents a default.";
+      leaf max-tokens {
+        type uint32;
+      }
+      leaf temperature {
+        type decimal64 {
+          fraction-digits 4;
+        }
+      }
+      leaf top-p {
+        type decimal64 {
+          fraction-digits 4;
+        }
+      }
+      leaf-list stop {
+        type string;
+      }
+    }
+    leaf stream {
+      type boolean;
+      default false;
+    }
+    uses extra;
+  }
+}
