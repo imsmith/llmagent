@@ -18,21 +18,21 @@ test likec4-parse-system "parse system element" -body {
 
 test likec4-parse-container "parse container element" -body {
     set l [::sv::likec4::parse [file join [file dirname [info script]] fixtures valid.likec4]]
-    set elem [dict get [dict get $l elements_by_name] auth_shim]
+    set elem [dict get [dict get $l elements_by_name] sentinel_integration.auth_shim]
     dict get $elem kind
 } -result "container"
 
 test likec4-parse-component "parse component element" -body {
     set l [::sv::likec4::parse [file join [file dirname [info script]] fixtures valid.likec4]]
-    set elem [dict get [dict get $l elements_by_name] proxy]
+    set elem [dict get [dict get $l elements_by_name] sentinel_integration.auth_shim.proxy]
     dict get $elem kind
 } -result "component"
 
 test likec4-parse-parent "parse element parent" -body {
     set l [::sv::likec4::parse [file join [file dirname [info script]] fixtures valid.likec4]]
-    set elem [dict get [dict get $l elements_by_name] proxy]
+    set elem [dict get [dict get $l elements_by_name] sentinel_integration.auth_shim.proxy]
     dict get $elem parent
-} -result "auth_shim"
+} -result "sentinel_integration.auth_shim"
 
 test likec4-parse-relationships "parse relationships" -body {
     set l [::sv::likec4::parse [file join [file dirname [info script]] fixtures valid.likec4]]
@@ -44,5 +44,49 @@ test likec4-parse-rel-source "parse relationship source" -body {
     set rel [lindex [dict get $l relationships] 0]
     dict get $rel source
 } -result "sentinel_integration.auth_shim"
+
+set fx [file join [file dirname [info script]] fixtures]
+
+test likec4-kinds-in "kinds found despite nested style braces" -body {
+    set k [::sv::likec4::kinds_in [file join $fx assignment.likec4]]
+    list [lsort [dict get $k element]] [dict get $k relationship]
+} -result {{component container system} ipc}
+
+test likec4-assignment-elements "assignment dialect yields the same six elements" -body {
+    llength [dict get [::sv::likec4::parse [file join $fx assignment.likec4]] elements]
+} -result 6
+
+test likec4-assignment-fqn "elements are keyed by fqn" -body {
+    set e [dict get [::sv::likec4::parse [file join $fx assignment.likec4]] elements_by_name]
+    list [dict exists $e sentinel_integration.auth_shim.proxy] [dict get [dict get $e sentinel_integration.auth_shim] parent]
+} -result {1 sentinel_integration}
+
+test likec4-assignment-title "single-quoted titles" -body {
+    dict get [dict get [dict get [::sv::likec4::parse [file join $fx assignment.likec4]] elements_by_name] sentinel_integration] title
+} -result "Sentinel Integration"
+
+test likec4-parse-ignores-model-in-prose "description containing 'model' does not open a model block" -body {
+    llength [dict get [::sv::likec4::parse [file join $fx assignment.likec4]] elements]
+} -result 6
+
+test likec4-parse-unlabelled-relationship "two relationships, one kinded and scoped, one bare" -body {
+    set rels [dict get [::sv::likec4::parse [file join $fx assignment.likec4]] relationships]
+    set r0 [lindex $rels 0]; set r1 [lindex $rels 1]
+    list [llength $rels] [dict get $r0 kind] [dict get $r0 scope] [dict get $r0 label] [dict get $r1 kind] [dict get $r1 label]
+} -result {2 ipc sentinel_integration {sends data} {} {}}
+
+test likec4-parse-views "views with of and include lists" -body {
+    set v [dict get [::sv::likec4::parse [file join $fx assignment.likec4]] views]
+    list [llength $v] [dict get [lindex $v 0] includes] [dict get [lindex $v 1] of] [dict get [lindex $v 1] includes]
+} -result {2 {sentinel_integration sentinel_integration.auth_shim} sentinel_integration.auth_shim *}
+
+test likec4-parse-with-passed-kinds "a file without specification parses when kinds are passed" -body {
+    set tmp [file join [::tcltest::temporaryDirectory] nospec.likec4]
+    set fd [open $tmp w]
+    puts $fd "model {\n  extend sentinel_integration {\n    extra = container {\n      title 'Extra'\n    }\n  }\n}"
+    close $fd
+    set p [::sv::likec4::parse $tmp {system container component}]
+    list [llength [dict get $p elements]] [dict get [lindex [dict get $p elements] 0] fqn]
+} -result {1 sentinel_integration.extra}
 
 cleanupTests

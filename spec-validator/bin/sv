@@ -51,6 +51,20 @@ namespace eval ::sv::cmd {
         return $mpath
     }
 
+    # Kinds declared across every manifest-listed LikeC4 file (workspace-wide, as LikeC4 itself resolves them).
+    proc likec4_declared {manifest basedir} {
+        set decl [dict create element {} relationship {} deploymentNode {}]
+        dict for {name path} [dict get $manifest likec4] {
+            set fullpath [file join $basedir $path]
+            if {[file exists $fullpath]} {
+                dict for {k v} [::sv::likec4::kinds_in $fullpath] {
+                    dict set decl $k [lsort -unique [concat [dict get $decl $k] $v]]
+                }
+            }
+        }
+        return $decl
+    }
+
     proc load_specs {manifest basedir} {
         set yang_mods [dict create]
         set cpn_nets [dict create]
@@ -75,10 +89,11 @@ namespace eval ::sv::cmd {
                 dict set gherkin_features $name [::sv::gherkin::parse $fullpath]
             }
         }
+        set likec4_kinds [dict get [likec4_declared $manifest $basedir] element]
         dict for {name path} [dict get $manifest likec4] {
             set fullpath [file join $basedir $path]
             if {[file exists $fullpath]} {
-                dict set likec4_diags $name [::sv::likec4::parse $fullpath]
+                dict set likec4_diags $name [::sv::likec4::parse $fullpath $likec4_kinds]
             }
         }
 
