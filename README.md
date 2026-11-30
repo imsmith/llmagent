@@ -331,12 +331,14 @@ tcltest under `test/tcl/`.
 
 ## Events
 
-Every action emits a `Comn.Events.EventStruct` through `LLMAgent.Events`
+Every agent step emits a `Comn.Events.EventStruct` through `LLMAgent.Events`
 onto `LLMAgent.EventBus` (Registry pub/sub), into `LLMAgent.EventLog`
 (in-memory, queryable) and into `LLMAgent.DurableLog` (DETS, survives
 restart). Events are enriched with `request_id`, `trace_id` and
 `correlation_id` from the process-scoped `Comn.Contexts` (FR-EVENT-1 to
-FR-EVENT-3).
+FR-EVENT-3). A direct Dispatcher call is recorded as telemetry
+(`[:llmagent, :tool, kind]`), not as a bus Event; the gap against FR-EVENT-1
+is in ISSUES.md.
 
 | Topic | Type | When |
 | --- | --- | --- |

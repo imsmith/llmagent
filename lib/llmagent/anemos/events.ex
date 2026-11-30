@@ -66,7 +66,6 @@ defmodule LLMAgent.Anemos.Events do
   @spec name_for(atom()) :: atom()
   def name_for(runtime), do: :"#{runtime}.llmagent.events"
 
-  @doc "The Anemos event name for a topic: `tool.inotify.event` is `TOOL_INOTIFY_EVENT`."
   @doc """
   The Anemos event name for a topic.
 

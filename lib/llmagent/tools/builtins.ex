@@ -2,7 +2,7 @@ defmodule LLMAgent.Tools.Builtins do
   @moduledoc """
   Registers all built-in tool ads with `LLMAgent.Tools.Discovery` at boot.
 
-  Called from `LLMAgent.Application.start/2` immediately after the Discovery
+  Called from the application start callback immediately after the Discovery
   GenServer is in the supervision tree. Each tool module exposes `ad/0`
   returning its authoritative `%LLMAgent.ToolAd{}`; this module is just the
   enumeration point so adding a new built-in is a one-line change here plus

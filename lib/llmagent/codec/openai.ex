@@ -66,9 +66,6 @@ defmodule LLMAgent.Codec.OpenAI do
   @doc """
   Encode a turn as a Chat Completions request body for `model`, the
   performer's own model id (the client's `turn.model` is not sent).
-  """
-  @doc """
-  A turn as a Chat Completions request for `model`.
 
       iex> turn = %LLMAgent.Turn{
       ...>   system: [%{type: :text, text: "be brief", extra: %{}}],

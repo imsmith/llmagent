@@ -54,13 +54,11 @@ defmodule LLMAgent.Codec.Anthropic do
   # --- request decoding ---
 
   @doc """
-  Decode a Messages request body into a turn.
+  Decode a Messages request body into a turn. Fields the model has no word
+  for stay in `extra`.
 
   Returns `{:error, {:unsupported, what}}` for a feature that cannot be
   carried, and `{:error, {:invalid, what}}` for a malformed request.
-  """
-  @doc """
-  A client request as a turn. Fields the model has no word for stay in `extra`.
 
       iex> {:ok, turn} = LLMAgent.Codec.Anthropic.decode_request(%{
       ...>   "model" => "claude", "max_tokens" => 8, "metadata" => %{"user_id" => "u1"},

@@ -53,9 +53,6 @@ defmodule LLMAgent.Discovery.Wire do
 
   Returns `{:ok, {:register, %ToolAd{}}}`, `{:ok, {:expire, ad_id}}`, or
   `{:error, reason}` on malformed input or unknown event type.
-  """
-  @doc """
-  One EDN line from a shim as an event.
 
       iex> LLMAgent.Discovery.Wire.decode(~s|{:event :expire :id "x.1"}|)
       {:ok, {:expire, "x.1"}}

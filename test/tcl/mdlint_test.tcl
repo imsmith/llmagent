@@ -396,7 +396,7 @@ test prd-acceptance {every FR has a Given/when/then criterion; release rows veri
         set v [string trim $verified "` "]
         if {$v eq "agento"} continue
         if {![file exists [file join $::root $v]]} { lappend problems "release row '$item' verified against missing $v" }
-        if {![string match "lib/*" $v] && ![string match "docs/superpowers/specs/*" $v] && ![string match "arch/*" $v]} { lappend problems "release row '$item' verified against $v (not lib/, specs/ or arch/)" }
+        if {![string match "lib/*" $v] && ![string match "docs/superpowers/specs/*" $v] && ![string match "arch/*" $v] && ![string match "test/*" $v]} { lappend problems "release row '$item' verified against $v (not lib/, specs/, arch/ or test/)" }
         if {$item in {"Data models" "Action models" "Acceptance scenarios" "Diagrams"}} {
             lappend spec_rows $item
             if {[string trim $status] ne "Done" || $v ne "arch/spec-manifest.tcl"} { lappend problems "release row '$item' must be Done, verified against arch/spec-manifest.tcl" }

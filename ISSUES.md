@@ -910,3 +910,34 @@ assertions match on `code: "anemos.runtime/verb_failed"` and the original
 reason in `message`. If the tuples are, `LLMAgent.Anemos.Tools` unwraps the
 struct at the attachment boundary. Either way, pin the decision in the
 anemos-verbs spec's Rulings section.
+
+---
+
+## Dispatcher calls are telemetry, not Events
+
+**Filed:** 2026-11-30
+**Reported from:** docs refresh (Project 4)
+**PRD:** FR-EVENT-1, FR-SUB-8
+
+### Symptom
+
+`LLMAgent.Tool.Dispatcher` records every call with `:telemetry.execute/3`
+on `[:llmagent, :tool, kind]`. It emits a bus Event only for
+`tool.pending_approval`. The `tool.{name}` `:invocation` Events in the README
+table come from the agent loop in `lib/LLMAgent.ex`, so a tool reached
+directly through the Dispatcher, from the hub path, from a rule, or from
+iex, leaves nothing in `LLMAgent.EventLog` or `LLMAgent.DurableLog`.
+
+### Why it matters
+
+FR-EVENT-1 says every action in the substrate emits an Event onto the bus,
+and FR-SUB-8 says every call is recorded. A rules runtime attached through
+`LLMAgent.Anemos.Events` cannot hear a dispatch that did not come from an
+agent, and the durable log is not the complete record the PRD describes.
+
+### What should change
+
+Emit a `tool.{coordinate}` `:invocation` Event from the Dispatcher's
+telemetry point, carrying the same fields, and drop the duplicate emit from
+the agent loop once the legacy registry is retired. Until then the docs say
+which calls are Events and which are telemetry.

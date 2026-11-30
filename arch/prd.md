@@ -410,7 +410,7 @@ stale.
 
 | Item | Source | Status | Verified against |
 | --- | --- | --- | --- |
-| Tool substrate: ads, kinds, bindings, policy, dispatcher, discovery | FR-SUB-1 to FR-SUB-12 | Done, drift open (ISSUES.md: blast_radius; MCP on legacy registry) | `lib/llmagent/tool/dispatcher.ex` |
+| Tool substrate: ads, kinds, bindings, policy, dispatcher, discovery | FR-SUB-1 to FR-SUB-12 | Done, drift open (ISSUES.md: blast_radius; MCP on legacy registry; dispatch recorded as telemetry) | `lib/llmagent/tool/dispatcher.ex` |
 | Tuple space | FR-COORD-1 to FR-COORD-5 | Done | `lib/llmagent/tuple_space/space.ex` |
 | Tool access control | FR-SUB-9, FR-SUB-10 | Done | `lib/llmagent/tool/policy.ex` |
 | Agent orchestration | FR-AGENT-1 to FR-AGENT-6 | Done, drift open (ISSUES.md: agents pin performer; child Loadout widening) | `lib/LLMAgent.ex` |
@@ -434,6 +434,7 @@ stale.
 | Action models | `docs/superpowers/specs/2026-11-26-spec-stack-design.md` | Done | `arch/spec-manifest.tcl` |
 | Acceptance scenarios | `docs/superpowers/specs/2026-11-26-spec-stack-design.md` | Done | `arch/spec-manifest.tcl` |
 | Diagrams | `docs/superpowers/specs/2026-11-26-diagram-refresh-design.md` | Done | `arch/spec-manifest.tcl` |
+| Docs: README, TRYIT, guide, ex_doc, doctests, guards | `docs/superpowers/specs/2026-11-30-docs-refresh-design.md` | Done | `test/tcl/docs_test.tcl` |
 
 ## Sources
 

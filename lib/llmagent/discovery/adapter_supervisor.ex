@@ -2,7 +2,7 @@ defmodule LLMAgent.Discovery.AdapterSupervisor do
   @moduledoc """
   `DynamicSupervisor` for `LLMAgent.Discovery.PortAdapter` children.
 
-  At application boot, `LLMAgent.Application` reads the `:discovery_adapters`
+  At application boot, the start callback reads the `:discovery_adapters`
   config list and calls `start_adapter/1` for each entry. The supervisor
   uses a `:one_for_one` restart strategy: a misbehaving shim can crash and
   restart without affecting other discovery sources.
