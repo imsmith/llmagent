@@ -5,10 +5,11 @@ defmodule LLMAgent.Tool do
   New tools implement `ad/0` returning their authoritative `LLMAgent.ToolAd`,
   plus one or more kind behaviours from `LLMAgent.Tool.Kinds.*`.
 
-  The legacy `describe/0` + `perform/2` callbacks remain optional and
-  deprecated; they are kept until all existing tools have migrated. See
-  the spec at `docs/superpowers/specs/2026-05-03-tool-discovery-design.md`
-  for the migration plan.
+  Every built-in tool implements `ad/0`. The legacy `describe/0` and
+  `perform/2` callbacks are still implemented by all of them and are still
+  what the agent loop and `LLMAgent.Tools` dispatch through; they go when
+  that registry is retired (PRD Open Question 8, ISSUES.md). See
+  `docs/superpowers/specs/2026-05-03-tool-discovery-design.md`.
   """
 
   @type tool_result ::

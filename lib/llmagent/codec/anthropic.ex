@@ -59,6 +59,17 @@ defmodule LLMAgent.Codec.Anthropic do
   Returns `{:error, {:unsupported, what}}` for a feature that cannot be
   carried, and `{:error, {:invalid, what}}` for a malformed request.
   """
+  @doc """
+  A client request as a turn. Fields the model has no word for stay in `extra`.
+
+      iex> {:ok, turn} = LLMAgent.Codec.Anthropic.decode_request(%{
+      ...>   "model" => "claude", "max_tokens" => 8, "metadata" => %{"user_id" => "u1"},
+      ...>   "messages" => [%{"role" => "user", "content" => "hi"}]})
+      iex> {turn.model, turn.params, hd(turn.messages).role, turn.extra}
+      {"claude", %{max_tokens: 8}, :user, %{"metadata" => %{"user_id" => "u1"}}}
+      iex> LLMAgent.Codec.Anthropic.decode_request(%{"messages" => "hi"})
+      {:error, {:invalid, "messages must be a list"}}
+  """
   @spec decode_request(wire()) :: {:ok, Turn.t()} | {:error, decode_error()}
   def decode_request(%{"messages" => messages} = wire) when is_list(messages) do
     with {:ok, model} <- decode_model(wire["model"]),
@@ -339,7 +350,12 @@ defmodule LLMAgent.Codec.Anthropic do
   defp encode_block(%{type: :tool_call} = block),
     do: %{"type" => "tool_use", "id" => block.id, "name" => block.name, "input" => block.input || %{}}
 
-  @doc "An error body in Anthropic's envelope, with the error type chosen from the HTTP status."
+  @doc """
+  An error body in Anthropic's envelope, with the error type chosen from the HTTP status.
+
+      iex> LLMAgent.Codec.Anthropic.encode_error(404, "no such model")
+      %{"type" => "error", "error" => %{"type" => "not_found_error", "message" => "no such model"}}
+  """
   @spec encode_error(pos_integer(), String.t()) :: wire()
   def encode_error(status, message) when is_integer(status) and is_binary(message),
     do: %{"type" => "error", "error" => %{"type" => error_type(status), "message" => message}}

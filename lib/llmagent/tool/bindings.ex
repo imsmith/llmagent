@@ -3,8 +3,11 @@ defmodule LLMAgent.Tool.Bindings do
   Registry mapping binding-kind atoms to their adapter modules.
 
   Same `:persistent_term` shape as `LLMAgent.Tool.Kinds`. Seeded at application
-  boot with the canonical `:module` adapter. Additional adapters (`:process`,
-  `:remote`, `:http`, `:mcp`) are added in follow-on plans.
+  boot with `:module` (`LLMAgent.Tool.Adapter.Module`), `:openai_chat`
+  (`LLMAgent.Tool.Adapter.OpenAIChat`) and `:exec` (`LLMAgent.Tool.Adapter.Exec`).
+  `:process`, `:remote`, `:http` and `:mcp` are named in the design and not yet
+  shipped as adapters; MCP tools reach the dispatcher through
+  `LLMAgent.MCP.ToolProxy` and the legacy registry today (ISSUES.md).
 
   The binding kind is the first element of a `ToolAd.binding` tuple. When the
   dispatcher resolves an ad, it calls `adapter_for/1` to get the adapter module

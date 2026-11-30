@@ -88,7 +88,12 @@ defmodule LLMAgent.Anemos do
     Supervisor.init(children, strategy: :one_for_one)
   end
 
-  @doc "The Anemos module name for a coordinate: `resource.net` is `RESOURCE_NET`."
+  @doc """
+  The Anemos module name for a coordinate.
+
+      iex> LLMAgent.Anemos.module_name("resource.net")
+      "RESOURCE_NET"
+  """
   @spec module_name(String.t()) :: String.t()
   defdelegate module_name(coordinate), to: Tools
 

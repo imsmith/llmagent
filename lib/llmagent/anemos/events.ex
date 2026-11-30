@@ -67,6 +67,12 @@ defmodule LLMAgent.Anemos.Events do
   def name_for(runtime), do: :"#{runtime}.llmagent.events"
 
   @doc "The Anemos event name for a topic: `tool.inotify.event` is `TOOL_INOTIFY_EVENT`."
+  @doc """
+  The Anemos event name for a topic.
+
+      iex> LLMAgent.Anemos.Events.event_name("tool.inotify.event")
+      "TOOL_INOTIFY_EVENT"
+  """
   @spec event_name(String.t()) :: String.t()
   def event_name(topic), do: topic |> String.upcase() |> String.replace(~r/[^A-Z0-9]+/, "_")
 

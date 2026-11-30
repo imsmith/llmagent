@@ -44,7 +44,13 @@ defmodule LLMAgent.Tool.Adapter.Exec do
   @output_cap 262_144
 
   @impl true
-  @doc "Run the bound executable. The only supported action is `\"run\"`."
+  @doc """
+  Run the bound executable. The only supported action is `"run"`; anything
+  else is refused before the ad is even consulted.
+
+      iex> LLMAgent.Tool.Adapter.Exec.act(%{argv: ["/bin/true"]}, "help", %{}, nil, [])
+      {:error, {:unknown_action, "help"}}
+  """
   def act(_payload, action, _args, _key, _opts) when action != "run" do
     {:error, {:unknown_action, action}}
   end

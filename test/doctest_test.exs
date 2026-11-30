@@ -3,6 +3,7 @@ defmodule LLMAgent.DoctestTest do
   use ExUnit.Case, async: false
 
   # Core
+  doctest LLMAgent.DurableLog
   doctest LLMAgent.EventBus
   doctest LLMAgent.EventLog
   doctest LLMAgent.Events
@@ -20,6 +21,7 @@ defmodule LLMAgent.DoctestTest do
   # Tuple Space
   doctest LLMAgent.TupleSpace
   doctest LLMAgent.TupleSpace.Space
+  doctest LLMAgent.TupleSpace.Pattern
 
   # Registries
   doctest LLMAgent.Tools
@@ -31,6 +33,19 @@ defmodule LLMAgent.DoctestTest do
   doctest LLMAgent.Tool.Kinds
   doctest LLMAgent.Tool.Bindings
   doctest LLMAgent.Tool.Policy
+  doctest LLMAgent.Tool.Adapter.Exec
+
+  # Discovery shims
+  doctest LLMAgent.Discovery.Wire
+
+  # MCP
+  doctest LLMAgent.MCP
+  doctest LLMAgent.MCP.Connection
+  doctest LLMAgent.MCP.ToolProxy
+
+  # Introspection
+  doctest LLMAgent.Anemos
+  doctest LLMAgent.Anemos.Events
 
   # Tools
   doctest LLMAgent.Tools.Bash
@@ -52,8 +67,11 @@ defmodule LLMAgent.DoctestTest do
   doctest LLMAgent.Utils.RequireBinary
 
   # Turn
+  doctest LLMAgent.Turn
   doctest LLMAgent.Turn.Fold
 
   # Codecs
   doctest LLMAgent.Codec.SSE
+  doctest LLMAgent.Codec.Anthropic
+  doctest LLMAgent.Codec.OpenAI
 end
