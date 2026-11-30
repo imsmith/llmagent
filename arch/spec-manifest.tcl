@@ -36,6 +36,7 @@ likec4 {
   component-tuple-space-as-built    arch/diagrams/component-tuple-space-as-built.c4
   component-mcp-client-as-built     arch/diagrams/component-mcp-client-as-built.c4
   deployment-llmagent-as-built      arch/diagrams/deployment-llmagent-as-built.c4
+  llmagent-as-specified             arch/diagrams/llmagent-as-specified.c4
 }
 
 gherkin {

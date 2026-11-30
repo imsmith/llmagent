@@ -1,0 +1,117 @@
+// llmagent as the PRD specifies it. Kind-first form; every top-level name
+// carries _spec so it shares the workspace with the as-built diagrams.
+// Every relationship label ends with the FR ids it realises (arch/prd.md).
+model {
+    actor operator_spec {
+        title 'Operator'
+        description 'A person or program handing a Job to a root Agent and reading its result.'
+    }
+
+    system hub_client_spec {
+        title 'Hub client'
+        description 'A coding client speaking a vendor wire protocol to the Hub, the always-on local service that fronts private LLMs. llmagent first consumer.'
+        technology 'Anthropic Messages or OpenAI Chat over HTTP'
+    }
+
+    system performer_spec {
+        title 'Generate performer'
+        description 'An LLM endpoint on the local network, a Performer of the generate Kind. Found by discovery, never pinned.'
+        technology 'OpenAI-compatible chat completions'
+    }
+
+    system mcp_server_spec {
+        title 'MCP server'
+        description 'A remote server whose tools are dispatched identically to native tools.'
+        technology 'JSON-RPC 2.0 over Streamable HTTP'
+    }
+
+    system daemon_spec {
+        title 'Discovery daemon'
+        description 'A shim that works without human supervision and uses no LLM: watches mDNS, the filesystem or another source and delivers Ads over the wire.'
+        technology 'External process, EDN on stdout'
+    }
+
+    system llmagent_spec {
+        title 'LLMAgent as specified'
+        description 'The eight requirement groups of arch/prd.md as containers. Relationship labels cite the FR ids they realise.'
+        technology 'Elixir OTP application'
+
+        container tool_substrate {
+            title 'Tool substrate'
+            description 'Ads, Discovery with ranking and subscriptions, the open Kind and Binding registries, the Dispatcher as the single choke point, and Policy as explicit deny-by-default data. FR-SUB-1, FR-SUB-2, FR-SUB-3, FR-SUB-4, FR-SUB-5, FR-SUB-6, FR-SUB-7, FR-SUB-8, FR-SUB-9, FR-SUB-10, FR-SUB-11, FR-SUB-12.'
+        }
+
+        container performers {
+            title 'Performers'
+            description 'Native tools publishing their own Ads, supervised MCP connections, local commands behind the exec Binding, and generate performers behind a pluggable client. FR-PERF-1, FR-PERF-2, FR-PERF-3, FR-PERF-4, FR-PERF-5, FR-PERF-6.'
+        }
+
+        container introspection {
+            title 'Introspection'
+            description 'Every Ad reachable from a rules runtime as a module with verbs; describe answers look, recon and choices; every call runs under a deadline through the Dispatcher. FR-INTRO-1, FR-INTRO-2, FR-INTRO-3, FR-INTRO-4, FR-INTRO-5, FR-INTRO-6.'
+        }
+
+        container turn_and_codecs {
+            title 'Turn and codecs'
+            description 'The canonical Turn with typed content blocks and extra maps, the Anthropic Messages and OpenAI Chat Codecs, canonical stream events. Unknown fields are kept, never refused. FR-TURN-1, FR-TURN-2, FR-TURN-3, FR-TURN-4, FR-TURN-5, FR-TURN-6, FR-TURN-7.'
+        }
+
+        container coordination {
+            title 'Coordination'
+            description 'Named Tuple spaces with full Linda semantics, wildcard Patterns, take satisfied before read, mutations emitting Events. FR-COORD-1, FR-COORD-2, FR-COORD-3, FR-COORD-4, FR-COORD-5.'
+        }
+
+        container agents {
+            title 'Agents'
+            description 'Supervised Agents holding a Policy, a Loadout and a history; children spawned synchronously or asynchronously with a Loadout never wider than the parent. FR-AGENT-1, FR-AGENT-2, FR-AGENT-3, FR-AGENT-4, FR-AGENT-5, FR-AGENT-6.'
+        }
+
+        container events {
+            title 'Events'
+            description 'Every action emits an Event onto the bus and into a durable, queryable log; correlation ids are inherited and chains past the hop limit are cut. FR-EVENT-1, FR-EVENT-2, FR-EVENT-3, FR-EVENT-4, FR-EVENT-5, FR-EVENT-6.'
+        }
+
+        container operational {
+            title 'Operational'
+            description 'Configurable defaults pointing at a private model server, shims outside the runtime, discovery by name, a release and a container image, independent restarts. FR-OPS-1, FR-OPS-2, FR-OPS-3, FR-OPS-4, FR-OPS-5.'
+        }
+
+        agents -[ipc]-> tool_substrate 'dispatches every tool call through the Dispatcher under its Policy (FR-AGENT-1, FR-SUB-8)'
+        agents -[ipc]-> turn_and_codecs 'builds a Turn for every generate (FR-TURN-1)'
+        turn_and_codecs -[ipc]-> tool_substrate 'every generate passes the Dispatcher under a Policy (FR-TURN-6)'
+        tool_substrate -[ipc]-> performers 'invokes a Performer through its Binding adapter (FR-SUB-7, FR-PERF-1, FR-PERF-4)'
+        performers -[ipc]-> tool_substrate 'a native tool publishes its authoritative Ad to Discovery (FR-PERF-1, FR-SUB-4)'
+        coordination -[message]-> tool_substrate 'an announced Ad enters Discovery with an expiring lease (FR-SUB-4)'
+        introspection -[ipc]-> tool_substrate 'rules-runtime calls go through the Dispatcher; describe and verb listing read Discovery (FR-INTRO-2, FR-INTRO-4, FR-INTRO-6)'
+        events -[message]-> introspection 'a rules runtime hears every Event by topic (FR-EVENT-4)'
+        introspection -[message]-> events 'a rule emits an Event on any topic (FR-EVENT-5)'
+        tool_substrate -[message]-> events 'every dispatched call is recorded as an Event (FR-SUB-8, FR-EVENT-1)'
+        coordination -[message]-> events 'mutations emit Events; reads do not (FR-COORD-4)'
+        agents -[message]-> events 'agent actions emit Events; history restored from the durable log (FR-EVENT-1, FR-AGENT-5)'
+        agents -[ipc]-> coordination 'an asynchronous child writes its result to the default Tuple space (FR-AGENT-3, FR-COORD-5)'
+        operational -[ipc]-> agents 'supervised children restart independently (FR-OPS-5)'
+        operational -[ipc]-> coordination 'Tuple spaces are created and destroyed at runtime, each supervised (FR-COORD-3, FR-OPS-5)'
+        operational -[ipc]-> performers 'MCP connections and shims restart independently (FR-OPS-2, FR-OPS-5)'
+    }
+
+    operator_spec -[ipc]-> llmagent_spec.agents 'drives a Job through a root Agent (FR-AGENT-2, FR-AGENT-6)'
+    hub_client_spec -[http]-> llmagent_spec.turn_and_codecs 'a vendor request decoded by a Codec into a Turn (FR-TURN-3)'
+    llmagent_spec.performers -[http]-> performer_spec 'generate through the pluggable client, found by discovery (FR-PERF-5, FR-PERF-6, FR-OPS-3)'
+    llmagent_spec.performers -[rpc]-> mcp_server_spec 'supervised MCP connection; tools registered on connect (FR-PERF-2, FR-PERF-3)'
+    daemon_spec -[message]-> llmagent_spec.tool_substrate 'a shim delivers Ads over the wire with their honesty signals (FR-SUB-12, FR-OPS-2)'
+    llmagent_spec.operational -[ipc]-> daemon_spec 'restarts a lost shim; configurable defaults (FR-OPS-1, FR-OPS-2)'
+}
+
+views {
+    view context_llmagent_as_specified {
+        title 'LLMAgent as specified — Context'
+        description 'The actors arch/prd.md names and the system between them.'
+        include llmagent_spec, operator_spec, hub_client_spec, performer_spec, mcp_server_spec, daemon_spec
+    }
+
+    view container_llmagent_as_specified of llmagent_spec {
+        title 'LLMAgent as specified — Containers'
+        description 'One container per functional-requirement group; every relationship cites the FR ids it realises.'
+        include llmagent_spec.tool_substrate, llmagent_spec.performers, llmagent_spec.introspection, llmagent_spec.turn_and_codecs, llmagent_spec.coordination, llmagent_spec.agents, llmagent_spec.events, llmagent_spec.operational, operator_spec, hub_client_spec, performer_spec, mcp_server_spec, daemon_spec
+    }
+}
