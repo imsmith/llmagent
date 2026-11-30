@@ -87,7 +87,7 @@ model {
 
         bindings = component {
             title 'LLMAgent.Tool.Bindings'
-            description 'persistent_term registry mapping binding-kind atoms to adapter modules. Seeded with :module and :openai_chat.'
+            description 'persistent_term registry mapping binding-kind atoms to adapter modules. Seeded with :module, :openai_chat and :exec.'
             technology 'Elixir Module + :persistent_term'
         }
 

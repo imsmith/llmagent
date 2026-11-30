@@ -64,7 +64,7 @@ model {
         anemos_attachment = container {
             title 'Anemos Attachment'
             description 'LLMAgent.Anemos registers every discovered tool as a rules-runtime module and answers describe and verbs; LLMAgent.Anemos.Tools holds the policy and coordinate behind each name; LLMAgent.Anemos.Events delivers substrate events into the runtime; LLMAgent.Anemos.Event and LLMAgent.Anemos.Channel carry the emit of a rule back onto the bus. Started by the embedding application, not LLMAgent.Application.'
-            technology 'Elixir GenServers over the anemos dep'
+            technology 'Elixir Supervisor and GenServers over the anemos dep'
         }
 
         agent_runtime -[ipc]-> llm_client "Calls chat/2 under Task.Supervisor"

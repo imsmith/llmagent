@@ -4,7 +4,7 @@ model {
         anemos = component {
             title 'LLMAgent.Anemos'
             description 'The attachment entry point and the module behind every tool name. start_link/1 takes the runtime name and a policy; handle_verb/3 answers a verb by dispatching the coordinate behind the module name; describe/2 and verbs/1 answer look, recon and choices for a tool and list every callable verb.'
-            technology 'Elixir GenServer / Anemos.Runtime.Module'
+            technology 'Elixir Supervisor / Anemos.Runtime.Module'
         }
 
         anemos_tools = component {

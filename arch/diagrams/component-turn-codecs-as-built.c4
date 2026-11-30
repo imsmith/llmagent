@@ -21,7 +21,7 @@ model {
 
         codec_anthropic = component {
             title 'LLMAgent.Codec.Anthropic'
-            description 'Client side, used by the hub in ../agento. decode_request/1 reads an Anthropic Messages request into a Turn; stream_encoder/1, encode_stream/2, encode_response/1 and encode_error/1 render canonical events as the SSE stream that client expects. Pure apart from message-id generation.'
+            description 'Client side, used by the hub in ../agento. decode_request/1 reads an Anthropic Messages request into a Turn; stream_encoder/1, encode_stream/2, encode_response/1 and encode_error/2 render canonical events as the SSE stream that client expects. Pure apart from message-id generation.'
             technology 'Elixir Module'
         }
 

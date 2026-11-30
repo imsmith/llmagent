@@ -129,4 +129,23 @@ test check-skips-deployment-file "deployment-only file is not an error" -body {
     ::sv::likec4::check {*}[load_ws deploy.likec4]
 } -result {}
 
+test parse-inline-title-and-bare "inline titles, bodiless elements, comments, dot-kind and bodied relationships" -body {
+    set p [::sv::likec4::parse [file join $fx forms.likec4] {system container component}]
+    set e [dict get $p elements_by_name]
+    set rels [dict get $p relationships]
+    list [dict get [dict get $e sentinel_integration.inline] title] [dict exists $e sentinel_integration.inline.kid] [dict get [dict get $e sentinel_integration.inline.kid] title] [dict exists $e sentinel_integration.bare] [llength $rels] [dict get [lindex $rels 0] label] [dict get [lindex $rels 1] kind] [dict get [lindex $rels 2] label]
+} -result {{Inline title} 1 Kid 1 3 x ipc {with body}}
+
+test check-forms-clean "the forms fixture passes every check" -body {
+    ::sv::likec4::check {*}[load_ws forms.likec4]
+} -result {}
+
+test check-unrecognised-relationship "a relationship line the parser cannot read is an error, not a skip" -body {
+    ::sv::likec4::check {*}[load_ws broken-relform.likec4]
+} -match glob -result {*unrecognised relationship*broken-relform.likec4*}
+
+test check-brace-in-quotes "a brace inside a quoted description does not swallow the views block" -body {
+    ::sv::likec4::check {*}[load_ws broken-brace.likec4]
+} -match glob -result {*view v1: 'sentinel_integration.ghost' does not resolve*}
+
 cleanupTests
