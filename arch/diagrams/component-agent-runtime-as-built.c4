@@ -45,7 +45,7 @@ model {
 
         memory_behaviour = component {
             title 'LLMAgent.Memory'
-            description 'Behaviour for per-agent memory backends: init, store, fetch, teardown, namespaced by agent_id.'
+            description 'Behaviour for per-agent memory backends: init, store, fetch, delete, list, teardown, namespaced by agent_id.'
             technology 'Elixir Behaviour'
         }
 
@@ -80,6 +80,6 @@ views {
     view component_agent_runtime of llmagent.agent_runtime {
         title 'Agent Runtime — Components'
         description 'The agent GenServer and the supervisor, prompt registry and memory backend around it, as started by LLMAgent.Application.start/2.'
-        include *
+        include llmagent.agent_runtime, llmagent.agent_runtime.agent, llmagent.agent_runtime.agent_supervisor, llmagent.agent_runtime.application, llmagent.agent_runtime.task_sup, llmagent.agent_runtime.role_prompt, llmagent.agent_runtime.prompt_default, llmagent.agent_runtime.prompt_sysadmin, llmagent.agent_runtime.memory_behaviour, llmagent.agent_runtime.memory_ets, llmagent.llm_client, llmagent.tool_substrate, llmagent.events, llmagent.tuple_space, llmagent.discovery_adapters, comn, operator, agento
     }
 }

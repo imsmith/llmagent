@@ -171,6 +171,6 @@ views {
     view component_tool_substrate of llmagent.tool_substrate {
         title 'Tool Substrate — Components'
         description 'The ad/query/kind/binding/policy machinery and the dispatch pipeline that joins them, as implemented under lib/llmagent/tool/ and lib/llmagent/tools/.'
-        include *
+        include llmagent.tool_substrate, llmagent.tool_substrate.tool_behaviour, llmagent.tool_substrate.toolad, llmagent.tool_substrate.toolquery, llmagent.tool_substrate.discovery, llmagent.tool_substrate.dispatcher, llmagent.tool_substrate.policy, llmagent.tool_substrate.kinds, llmagent.tool_substrate.kind_query, llmagent.tool_substrate.kind_action, llmagent.tool_substrate.kind_stream, llmagent.tool_substrate.kind_compute, llmagent.tool_substrate.kind_coordinate, llmagent.tool_substrate.kind_spawn, llmagent.tool_substrate.kind_generate, llmagent.tool_substrate.bindings, llmagent.tool_substrate.adapter_behaviour, llmagent.tool_substrate.adapter_module, llmagent.tool_substrate.adapter_openai_chat, llmagent.tool_substrate.adapter_exec, llmagent.tool_substrate.builtins, llmagent.tool_substrate.tools_registry, llmagent.native_tools, llmagent.llm_client, llmagent.tuple_space, llmagent.events, llmagent.agent_runtime, llmagent.discovery_adapters, llmagent.mcp_client, llmagent.utils
     }
 }

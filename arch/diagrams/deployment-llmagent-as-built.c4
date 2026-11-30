@@ -20,6 +20,8 @@ deployment {
                 instanceOf llmagent.events
                 instanceOf llmagent.llm_client
                 instanceOf llmagent.utils
+                instanceOf llmagent.turn_codecs
+                instanceOf llmagent.anemos_attachment
             }
         }
     }

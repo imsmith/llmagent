@@ -61,6 +61,6 @@ views {
     view component_mcp_client of llmagent.mcp_client {
         title 'MCP Client — Components'
         description 'Facade, supervisor, registry, per-server connection, tool proxy and the single HTTP transport implemented under lib/llmagent/mcp/.'
-        include *
+        include llmagent.mcp_client, llmagent.mcp_client.mcp_facade, llmagent.mcp_client.connection_supervisor, llmagent.mcp_client.mcp_registry, llmagent.mcp_client.connection, llmagent.mcp_client.tool_proxy, llmagent.mcp_client.transport_behaviour, llmagent.mcp_client.transport_http, llmagent.tool_substrate, llmagent.events, mcp_server
     }
 }

@@ -48,6 +48,6 @@ views {
     view component_tuple_space of llmagent.tuple_space {
         title 'Tuple Space — Components'
         description 'The Linda coordination substrate under lib/llmagent/tuple_space/: public API, per-space GenServer, pattern compiler, registry and supervisor.'
-        include *
+        include llmagent.tuple_space, llmagent.tuple_space.tuple_space_api, llmagent.tuple_space.space, llmagent.tuple_space.pattern, llmagent.tuple_space.space_registry, llmagent.tuple_space.space_supervisor, llmagent.native_tools, llmagent.events, llmagent.tool_substrate
     }
 }
