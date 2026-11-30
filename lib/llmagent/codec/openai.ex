@@ -66,6 +66,14 @@ defmodule LLMAgent.Codec.OpenAI do
   @doc """
   Encode a turn as a Chat Completions request body for `model`, the
   performer's own model id (the client's `turn.model` is not sent).
+
+      iex> turn = %LLMAgent.Turn{
+      ...>   system: [%{type: :text, text: "be brief", extra: %{}}],
+      ...>   messages: [%{role: :user, content: [%{type: :text, text: "hi", extra: %{}}], extra: %{}}],
+      ...>   params: %{max_tokens: 8}}
+      iex> LLMAgent.Codec.OpenAI.encode_request(turn, "m")
+      %{"model" => "m", "stream" => false, "max_tokens" => 8,
+        "messages" => [%{"role" => "system", "content" => "be brief"}, %{"role" => "user", "content" => "hi"}]}
   """
   @spec encode_request(Turn.t(), String.t()) :: wire()
   def encode_request(%Turn{} = turn, model) when is_binary(model) do

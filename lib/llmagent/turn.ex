@@ -11,6 +11,11 @@ defmodule LLMAgent.Turn do
   canonical model has no word for. `extra` is re-emitted when a turn leaves
   in the protocol it arrived in and dropped when it crosses protocols.
 
+  An empty turn is a valid turn; a codec fills in what the wire carried.
+
+      iex> %LLMAgent.Turn{model: "m"} |> Map.take([:model, :stream, :messages, :extra])
+      %{model: "m", stream: false, messages: [], extra: %{}}
+
   See `docs/superpowers/specs/2026-10-02-private-llm-hub-design.md`.
   """
 

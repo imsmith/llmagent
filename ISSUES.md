@@ -910,3 +910,87 @@ assertions match on `code: "anemos.runtime/verb_failed"` and the original
 reason in `message`. If the tuples are, `LLMAgent.Anemos.Tools` unwraps the
 struct at the attachment boundary. Either way, pin the decision in the
 anemos-verbs spec's Rulings section.
+
+---
+
+## Dispatcher calls are telemetry, not Events
+
+**Filed:** 2026-11-30
+**Reported from:** docs refresh (Project 4)
+**PRD:** FR-EVENT-1, FR-SUB-8
+
+### Symptom
+
+`LLMAgent.Tool.Dispatcher` records every call with `:telemetry.execute/3`
+on `[:llmagent, :tool, kind]`. It emits a bus Event only for
+`tool.pending_approval`. The `tool.{name}` `:invocation` Events in the README
+table come from the agent loop in `lib/LLMAgent.ex`, so a tool reached
+directly through the Dispatcher, from the hub path, from a rule, or from
+iex, leaves nothing in `LLMAgent.EventLog` or `LLMAgent.DurableLog`.
+
+### Why it matters
+
+FR-EVENT-1 says every action in the substrate emits an Event onto the bus,
+and FR-SUB-8 says every call is recorded. A rules runtime attached through
+`LLMAgent.Anemos.Events` cannot hear a dispatch that did not come from an
+agent, and the durable log is not the complete record the PRD describes.
+
+### What should change
+
+Emit a `tool.{coordinate}` `:invocation` Event from the Dispatcher's
+telemetry point, carrying the same fields, and drop the duplicate emit from
+the agent loop once the legacy registry is retired. Until then the docs say
+which calls are Events and which are telemetry.
+
+---
+
+## `describe/1` raises when Discovery is down
+
+**Filed:** 2026-11-30
+**Reported from:** docs refresh (Project 4) review
+**PRD:** FR-INTRO-5
+
+### Symptom
+
+`LLMAgent.Anemos.describe/1` calls `LLMAgent.Tools.Discovery.find_all/1`,
+which reads the registry's named ETS table directly. When the Discovery
+process is not running the table does not exist and the read raises
+`ArgumentError`; the `case ... _ -> []` around the call does not catch it.
+
+### Why it matters
+
+FR-INTRO-5 says describe answers truthfully when Discovery is unavailable,
+saying no tool is advertising under that name. The release row for
+introspection said Done against this requirement.
+
+### What should change
+
+Rescue the missing table in `find_all/1` (or in `describe/1`) and return
+the "no tool is advertising" answer.
+
+---
+
+## Four Bindings named in FR-SUB-7 do not ship
+
+**Filed:** 2026-11-30
+**Reported from:** docs refresh (Project 4) review
+**PRD:** FR-SUB-7
+
+### Symptom
+
+FR-SUB-7 says module, process, remote, HTTP, MCP and exec adapters ship.
+`LLMAgent.Tool.Bindings.init_registry/0` seeds `:module`, `:openai_chat`
+and `:exec`. There is no process, remote, HTTP or MCP adapter; MCP tools
+reach the agent through `LLMAgent.MCP.ToolProxy` and the legacy registry.
+
+### Why it matters
+
+A release row says the extension model is Done against a requirement that
+names adapters nobody can call. A reader of the PRD expects an HTTP or MCP
+Binding to exist as data and finds neither.
+
+### What should change
+
+Either ship the adapters or reword FR-SUB-7 to name the three that exist
+and move the rest to the design. The substrate release row already says
+"drift open".

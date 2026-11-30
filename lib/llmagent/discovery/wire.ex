@@ -53,6 +53,11 @@ defmodule LLMAgent.Discovery.Wire do
 
   Returns `{:ok, {:register, %ToolAd{}}}`, `{:ok, {:expire, ad_id}}`, or
   `{:error, reason}` on malformed input or unknown event type.
+
+      iex> LLMAgent.Discovery.Wire.decode(~s|{:event :expire :id "x.1"}|)
+      {:ok, {:expire, "x.1"}}
+      iex> LLMAgent.Discovery.Wire.decode(~s|{:event :poke :id "x"}|)
+      {:error, {:unknown_event, :poke}}
   """
   @spec decode(binary()) :: {:ok, event()} | {:error, term()}
   def decode(line) when is_binary(line) do

@@ -1,7 +1,27 @@
 defmodule LLMAgent do
   @moduledoc """
-  Top-level agent GenServer. Manages conversation history, dispatches tool
-  calls through `Tool.Dispatcher`, and drives the prompt/response loop.
+  An Agent: one supervised process that runs an orchestration loop with a
+  Policy, a Loadout and a history, driven by a generate performer.
+
+  This is one consumer of the substrate, not the substrate. A prompt is
+  appended to the history and sent to the performer through
+  `LLMAgent.LLMClient`; a reply that is a tool call is dispatched through
+  `LLMAgent.Tool.Dispatcher` under the agent's `LLMAgent.Tool.Policy`, the
+  result is appended, and the loop repeats until the reply is plain text.
+  Every step is an Event, and the history is rebuilt from
+  `LLMAgent.DurableLog` on restart.
+
+  Agents are started under `LLMAgent.AgentSupervisor`:
+
+      LLMAgent.AgentSupervisor.start_agent(name: :ops, role: :sysadmin, model: "llama3.2")
+      LLMAgent.prompt({:global, :ops}, "What services are running?")
+
+  `prompt/2` returns `:ok` at once; the reply arrives as Events.
+
+  Today an agent reaches the performer named by `:api_host` and `:model`
+  and resolves only the built-in tool coordinates (`@legacy_coordinate`);
+  the open items are in ISSUES.md. See `arch/prd.md` FR-AGENT-1 to
+  FR-AGENT-6.
   """
 
   use GenServer

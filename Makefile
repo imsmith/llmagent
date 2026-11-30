@@ -2,7 +2,7 @@ VERSION ?= 0.3.0
 REGISTRY ?= ghcr.io/imsmith
 IMAGE := $(REGISTRY)/llmagent
 
-.PHONY: build test test-ex test-tcl spec lint-md release docker-build docker-push docker-run clean
+.PHONY: build test test-ex test-tcl spec lint-md docs release docker-build docker-push docker-run clean
 
 build:
 	mix deps.get && mix compile
@@ -19,10 +19,11 @@ test-tcl:
 	tclsh test/tcl/mdlint_test.tcl
 	tclsh test/tcl/spec_validator_suite.tcl
 	tclsh test/tcl/spec_stack_test.tcl
+	tclsh test/tcl/docs_test.tcl
 
 # House markdown rules; see scripts/mdlint.tcl.
 lint-md:
-	tclsh scripts/mdlint.tcl arch/mrd.md arch/prd.md ISSUES.md docs/superpowers/specs/2026-11-26-retroactive-mrd-prd-design.md docs/superpowers/specs/2026-11-26-spec-stack-design.md docs/superpowers/specs/2026-11-26-diagram-refresh-design.md docs/superpowers/plans/2026-11-29-diagram-refresh.md
+	tclsh scripts/mdlint.tcl README.md docs/TRYIT.md guides/factory.md "arch/Remaining gaps, roughly ordered by impact.md" arch/mrd.md arch/prd.md ISSUES.md docs/superpowers/specs/2026-11-26-retroactive-mrd-prd-design.md docs/superpowers/specs/2026-11-26-spec-stack-design.md docs/superpowers/specs/2026-11-26-diagram-refresh-design.md docs/superpowers/plans/2026-11-29-diagram-refresh.md docs/superpowers/specs/2026-11-30-docs-refresh-design.md docs/superpowers/plans/2026-11-30-docs-refresh.md
 
 # The spec stack under arch/: manifest, YANG, cpn-spec, Gherkin, traceability. See spec-validator/README.md.
 spec:
@@ -43,3 +44,7 @@ docker-run:
 
 clean:
 	rm -rf _build deps
+
+# ex_doc into doc/. Warnings fail the build so a dangling reference is caught.
+docs:
+	mix docs --warnings-as-errors
