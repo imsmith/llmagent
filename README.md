@@ -10,7 +10,7 @@ holds every Ad on offer, fed by shims that watch mDNS, the filesystem and MCP
 servers. A Dispatcher is the single choke point through which every tool
 call and every LLM generate passes, and it refuses everything a Policy does
 not explicitly allow. Performers coordinate through a Tuple space. Every
-action is an Event on a bus and in a durable log, and a rules runtime can
+agent step is an Event on a bus and in a durable log, and a rules runtime can
 hear any of them and act through the same Dispatcher.
 
 The first consumer is the Hub: one always-on local service that coding
@@ -156,9 +156,9 @@ client to the SSE stream it would receive. The design is
 ## Introspection
 
 `LLMAgent.Anemos` attaches an Anemos rules runtime to the substrate. Every
-Ad in Discovery becomes a module named from its coordinate (`resource.net`
-is `RESOURCE_NET`), its actions are verbs, and a rule calls one as
-`[RESOURCE_NET::ping :host "skynet001.local"]`. The call goes through the
+Ad in Discovery becomes a module named from its coordinate (`resource.network`
+is `RESOURCE_NETWORK`), its actions are verbs, and a rule calls one as
+`[RESOURCE_NETWORK::ping :host "skynet001.local"]`. The call goes through the
 Dispatcher under the Policy the attachment was started with, in its own
 process, under a deadline (FR-INTRO-1 to FR-INTRO-3). `LLMAgent.Anemos.Tools`
 holds that Policy and the coordinate behind each name; stop it and every
@@ -260,8 +260,10 @@ The default agent started at boot reads `LLMAGENT_MODEL`,
 
 Twelve tools ship, each an `LLMAgent.Tool` that publishes its own
 authoritative Ad through `LLMAgent.Tools.Builtins` at boot (FR-PERF-1). The
-legacy atom registry, `LLMAgent.Tools`, is still what the agent loop
-dispatches through; its retirement is Open Question 8 in the PRD.
+agent loop dispatches them through the Dispatcher by the coordinates in its
+`@legacy_coordinate` map and falls back to the legacy atom registry,
+`LLMAgent.Tools`, only when Discovery has no Ad; MCP tools still live in
+that registry. Its retirement is Open Question 8 in the PRD.
 
 | Tool | Module | Actions | Description |
 | --- | --- | --- | --- |
@@ -347,6 +349,7 @@ is in ISSUES.md.
 | `agent.tool_dispatch` | `:tool_dispatch` | The agent dispatches a tool call |
 | `agent.message` | `:message` | Any message appended to history |
 | `agent.error` | `:error` | Any failure |
+| `agent.orphaned` | `:orphaned` | A child's parent agent went down |
 | `tool.{name}` | `:invocation` | A tool runs (includes `duration_ms`) |
 | `tool.inotify` | `:watch_started`, `:watch_stopped` | An inotify watch opens or closes |
 | `tool.inotify.event` | `:fs_event` | A filesystem event |

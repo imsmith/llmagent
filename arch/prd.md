@@ -417,10 +417,10 @@ stale.
 | MCP client | FR-PERF-2, FR-PERF-3 | Done, drift open (ISSUES.md: MCP on legacy registry) | `lib/llmagent/mcp/connection.ex` |
 | Exec binding adapter | FR-PERF-4 | Done | `lib/llmagent/tool/adapter/exec.ex` |
 | mDNS LLM discovery | FR-PERF-5 | Done, drift open (ISSUES.md: agents pin performer) | `lib/llmagent/discovery/port_adapter.ex` |
-| Introspection verbs and describe | FR-INTRO-1 to FR-INTRO-6 | Done | `lib/llmagent/anemos.ex` |
+| Introspection verbs and describe | FR-INTRO-1 to FR-INTRO-6 | Done, drift open (ISSUES.md: describe raises when Discovery is down) | `lib/llmagent/anemos.ex` |
 | Events into and out of a rules runtime | FR-EVENT-4 to FR-EVENT-6 | Done | `lib/llmagent/anemos/events.ex` |
 | Streaming (canonical turn, codecs, stream events) | FR-TURN-1 to FR-TURN-7 | Done | `lib/llmagent/turn.ex` |
-| Extension model: substrate | FR-SUB-6, FR-SUB-7 | Done | `lib/llmagent/tool/kinds.ex` |
+| Extension model: substrate | FR-SUB-6, FR-SUB-7 | Done, drift open (ISSUES.md: four FR-SUB-7 adapters do not ship) | `lib/llmagent/tool/kinds.ex` |
 | Extension model: legacy registry retired | Open Question 8 | Open | `lib/tools.ex` |
 | Hub sub-project 1, hub half | consumer milestone | Code merged; service not installed | agento |
 | Hub sub-project 2: substrate tools as MCP to clients | consumer milestone | Not started | agento |

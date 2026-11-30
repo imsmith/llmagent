@@ -239,7 +239,7 @@ ad.operational.actions["run"]
 ad.constraint.blast_radius
 
 Dispatcher.act(ad, "run", %{"args" => []})
-# refused: the default Policy's fidelity floor is :trained
+# refused: the default Policy has an empty allow list
 
 policy = %Policy{allow: ["command.local.*"], fidelity_min: :speculative}
 Dispatcher.act(ad, "run", %{"args" => ["--version"]}, nil, policy: policy)
@@ -267,12 +267,12 @@ writes its result to the default space; a synchronous one returns it:
 ```elixir
 LLMAgent.Tools.Agent.perform("spawn", %{
   "name" => "worker", "prompt" => "summarize the contents of /etc/hostname",
-  "tools" => ["file"], "mode" => "async"})
+  "tools" => ["file"], "mode" => "async", "model" => "llama3.2"})
 LLMAgent.TupleSpace.in_(:default, {:agent_result, :worker, :_}, 30_000)
 
 LLMAgent.Tools.Agent.perform("spawn", %{
   "name" => "summarizer", "prompt" => "say hello",
-  "tools" => ["bash"], "mode" => "sync", "timeout" => 30_000})
+  "tools" => ["bash"], "mode" => "sync", "timeout" => 30_000, "model" => "llama3.2"})
 ```
 
 The same space from the LLM's side, with JSON arrays and `"_"` as the
@@ -295,12 +295,12 @@ Event is a rule-visible event. In a host application's supervision tree:
 {LLMAgent.Anemos, runtime: :anemos, policy: %LLMAgent.Tool.Policy{allow: ["resource.*"]}}
 ```
 
-A rule can then say `[RESOURCE_NET::ping :host "skynet001.local"]`, and a
+A rule can then say `[RESOURCE_NETWORK::ping :host "skynet001.local"]`, and a
 `context "tool.inotify" { when ... }` fires on filesystem events. Ask a
 module what it is from iex:
 
 ```elixir
-LLMAgent.Anemos.describe("RESOURCE_NET")
+LLMAgent.Anemos.describe("RESOURCE_NETWORK")
 LLMAgent.Anemos.describe("NOTHING_HERE")
 ```
 

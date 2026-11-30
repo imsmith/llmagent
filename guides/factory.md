@@ -62,8 +62,9 @@ silently and never merges. A caller can subscribe by pattern and be told
 when a matching Ad comes, changes or goes (FR-SUB-5).
 
 Shims run outside the runtime and are supervised; one that dies is
-restarted and takes nothing else down (FR-OPS-2, FR-OPS-5). Performers are
-found by name, never by a pinned port or hard-coded URL (FR-OPS-3).
+restarted and takes nothing else down (FR-OPS-2, FR-OPS-5). FR-OPS-3 asks
+that performers be found by name, never by a pinned port or hard-coded URL;
+the hub path does that, and the agent loop does not yet (section 6).
 
 ## 3. Every call passes the Dispatcher under a Policy
 
@@ -134,18 +135,20 @@ queue with another name.
 `LLMAgent` is an Agent: a supervised process holding a Policy, a Loadout
 and a history, dispatching every tool call through the Dispatcher under
 that Policy (FR-AGENT-1). A root Agent spawns, kills, lists and checks child
-Agents through a tool; a child cannot spawn further children, and a child's
-Loadout is a subset of its parent's, never widened by spawning (FR-AGENT-2,
-FR-AGENT-4). History is restored from the durable Event log on restart
+Agents through a tool, and a child cannot spawn further children
+(FR-AGENT-2). FR-AGENT-4 requires a child's Loadout to be a subset of its
+parent's, never widened by spawning; today spawn sets the child's tools
+from the spawn arguments, which ISSUES.md records. History is restored from the durable Event log on restart
 (FR-AGENT-5). Many Agents run at once, each with any performer and any role
 prompt (FR-AGENT-6).
 
 A daemon is an Agent with the LLM removed: a program that works without
 human supervision and does not use an LLM. The difference is one performer.
 
-Today's agent still pins its performer by `:api_host` and `:model` and
-carries a tool whitelist rather than a Policy. Both are recorded in
-ISSUES.md as drift from FR-AGENT-1; the loop is the same.
+Today's agent still pins its performer by `:api_host` and `:model`,
+carries a tool whitelist rather than a Policy, and does not narrow a
+child's Loadout. All three are recorded in ISSUES.md as drift from
+FR-AGENT-1 and FR-AGENT-4; the loop is the same.
 
 ## 7. Rules can hear everything and act through the same door
 
@@ -158,9 +161,11 @@ under a deadline, so a failing tool returns an error to the rule and harms
 nothing else (FR-INTRO-3).
 
 Any name can be asked what it is. The answer is a look (declared intent), a
-recon (Kinds and constraints) and choices (verbs and argument form), and it
-is truthful when Discovery is down: no tool is advertising under that name
-(FR-INTRO-4, FR-INTRO-5). The attachment also lists every verb a rule could
+recon (Kinds and constraints) and choices (verbs and argument form)
+(FR-INTRO-4). A name nothing advertises under gets that said plainly;
+FR-INTRO-5 asks for the same answer when Discovery itself is down, and
+today the describe call reads the registry's table and would raise instead
+(ISSUES.md). The attachment also lists every verb a rule could
 call, with coordinate, Kinds, idempotency and blast radius, for a viewer to
 show beside the rule (FR-INTRO-6).
 

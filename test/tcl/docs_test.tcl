@@ -32,10 +32,16 @@ proc public_modules {} {
     lsort $mods
 }
 
+# Whole-name match: LLMAgent.Tool is not satisfied by LLMAgent.Tool.Kinds.
+proc names? {text m} {
+    set pat [string cat {(^|[^A-Za-z0-9_.])} [string map {. \\.} $m] {([^A-Za-z0-9_.]|$)}]
+    regexp $pat $text
+}
+
 proc missing_from {text} {
     set missing {}
     foreach m [public_modules] {
-        if {[string first $m $text] < 0} { lappend missing $m }
+        if {![names? $text $m]} { lappend missing $m }
     }
     return $missing
 }
@@ -47,7 +53,9 @@ test readme-names-every-public-module {every public module is named in README.md
 test exdoc-groups-every-public-module {every public module is in the docs: block of mix.exs} -body {
     set text [slurp [file join $root mix.exs]]
     set at [string first "defp docs do" $text]
-    missing_from [string range $text $at end]
+    set block [string range $text $at end]
+    set to [string first "\n  end\n" $block]
+    missing_from [string range $block 0 $to]
 } -result {}
 
 test doctests-registered {every lib module with an iex> example is doctested} -body {
@@ -56,8 +64,8 @@ test doctests-registered {every lib module with an iex> example is doctested} -b
     foreach f [lib_files] {
         set text [slurp $f]
         if {[string first "iex>" $text] < 0} continue
-        regexp {^defmodule ([A-Za-z0-9_.]+)} $text -> m
-        set pat [string cat {doctest } [string map {. \\.} $m] {(\s|$)}]
+        if {![regexp -line {^defmodule ([A-Za-z0-9_.]+)} $text -> m]} continue
+        set pat [string cat {(?n)^\s*doctest } [string map {. \\.} $m] {(\s|$)}]
         if {![regexp $pat $suite]} { lappend missing $m }
     }
     lsort $missing

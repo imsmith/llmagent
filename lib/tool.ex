@@ -5,10 +5,12 @@ defmodule LLMAgent.Tool do
   New tools implement `ad/0` returning their authoritative `LLMAgent.ToolAd`,
   plus one or more kind behaviours from `LLMAgent.Tool.Kinds.*`.
 
-  Every built-in tool implements `ad/0`. The legacy `describe/0` and
-  `perform/2` callbacks are still implemented by all of them and are still
-  what the agent loop and `LLMAgent.Tools` dispatch through; they go when
-  that registry is retired (PRD Open Question 8, ISSUES.md). See
+  Every built-in tool implements `ad/0` and is dispatched through
+  `LLMAgent.Tool.Dispatcher`. The legacy `describe/0` and `perform/2`
+  callbacks are still implemented by all of them: the agent loop falls back
+  to them through `LLMAgent.Tools` when Discovery has no Ad, and MCP tools
+  are reached only that way. They go when that registry is retired (PRD
+  Open Question 8, ISSUES.md). See
   `docs/superpowers/specs/2026-05-03-tool-discovery-design.md`.
   """
 

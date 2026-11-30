@@ -23,7 +23,7 @@ test-tcl:
 
 # House markdown rules; see scripts/mdlint.tcl.
 lint-md:
-	tclsh scripts/mdlint.tcl README.md docs/TRYIT.md guides/factory.md arch/mrd.md arch/prd.md ISSUES.md docs/superpowers/specs/2026-11-26-retroactive-mrd-prd-design.md docs/superpowers/specs/2026-11-26-spec-stack-design.md docs/superpowers/specs/2026-11-26-diagram-refresh-design.md docs/superpowers/plans/2026-11-29-diagram-refresh.md docs/superpowers/specs/2026-11-30-docs-refresh-design.md docs/superpowers/plans/2026-11-30-docs-refresh.md
+	tclsh scripts/mdlint.tcl README.md docs/TRYIT.md guides/factory.md "arch/Remaining gaps, roughly ordered by impact.md" arch/mrd.md arch/prd.md ISSUES.md docs/superpowers/specs/2026-11-26-retroactive-mrd-prd-design.md docs/superpowers/specs/2026-11-26-spec-stack-design.md docs/superpowers/specs/2026-11-26-diagram-refresh-design.md docs/superpowers/plans/2026-11-29-diagram-refresh.md docs/superpowers/specs/2026-11-30-docs-refresh-design.md docs/superpowers/plans/2026-11-30-docs-refresh.md
 
 # The spec stack under arch/: manifest, YANG, cpn-spec, Gherkin, traceability. See spec-validator/README.md.
 spec:

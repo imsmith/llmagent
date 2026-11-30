@@ -7,8 +7,8 @@ defmodule LLMAgent.Anemos do
       {Anemos.Runtime, name: :anemos},
       {LLMAgent.Anemos, runtime: :anemos, policy: %LLMAgent.Tool.Policy{allow: ["resource.*"]}}
 
-  Then a policy can say `[RESOURCE_NET::ping :host "skynet001.local"]`: the
-  coordinate `resource.net`, uppercased with dots as underscores, is the
+  Then a policy can say `[RESOURCE_NETWORK::ping :host "skynet001.local"]`: the
+  coordinate `resource.network`, uppercased with dots as underscores, is the
   module; the action is the verb; the arguments are key-value pairs. The
   call goes through `LLMAgent.Tool.Dispatcher` under the policy given here,
   which is where it is allowed or refused.
@@ -91,8 +91,8 @@ defmodule LLMAgent.Anemos do
   @doc """
   The Anemos module name for a coordinate.
 
-      iex> LLMAgent.Anemos.module_name("resource.net")
-      "RESOURCE_NET"
+      iex> LLMAgent.Anemos.module_name("resource.network")
+      "RESOURCE_NETWORK"
   """
   @spec module_name(String.t()) :: String.t()
   defdelegate module_name(coordinate), to: Tools
