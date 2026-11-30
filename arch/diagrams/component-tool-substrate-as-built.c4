@@ -109,6 +109,12 @@ model {
             technology 'Elixir Module'
         }
 
+        adapter_exec = component {
+            title 'LLMAgent.Tool.Adapter.Exec'
+            description 'Adapter for :exec bindings, the local executables advertised by priv/discovery/bin-watch.tcl. act/5 spawns argv directly with no shell and refuses on the signals of the tool itself: an action other than run, an arity mismatch, a system-wide blast radius, or an unknown arity from incomplete extraction.'
+            technology 'Elixir Module / Erlang port'
+        }
+
         builtins = component {
             title 'LLMAgent.Tools.Builtins'
             description 'Enumeration point listing the twelve built-in tool modules; register_all/0 registers each module ad/0 at boot.'
@@ -141,8 +147,10 @@ model {
 
         bindings -[ipc]-> adapter_module "Registers :module"
         bindings -[ipc]-> adapter_openai_chat "Registers :openai_chat"
+        bindings -[ipc]-> adapter_exec "Registers :exec"
         adapter_module -[ipc]-> adapter_behaviour "Implements"
         adapter_openai_chat -[ipc]-> adapter_behaviour "Implements"
+        adapter_exec -[ipc]-> adapter_behaviour "Implements"
 
         builtins -[ipc]-> discovery "register/1 for each built-in ad at boot"
         toolad -[ipc]-> tool_behaviour "Returned by the ad/0 callback"
@@ -156,6 +164,7 @@ model {
     llmagent.agent_runtime -[ipc]-> llmagent.tool_substrate.dispatcher "Every tool call from the agent loop"
     llmagent.discovery_adapters -[ipc]-> llmagent.tool_substrate.discovery "register, update and unregister from shim output"
     llmagent.mcp_client -[ipc]-> llmagent.tool_substrate.tools_registry "Registers a proxy per remote MCP tool"
+    llmagent.tool_substrate.adapter_exec -[ipc]-> llmagent.utils "LLMAgent.OSProcess.reap/2 signals the spawned program when the port closes"
 }
 
 views {

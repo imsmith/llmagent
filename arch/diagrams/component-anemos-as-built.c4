@@ -1,0 +1,55 @@
+model {
+    extend llmagent.anemos_attachment {
+
+        anemos = component {
+            title 'LLMAgent.Anemos'
+            description 'The attachment entry point and the module behind every tool name. start_link/1 takes the runtime name and a policy; handle_verb/3 answers a verb by dispatching the coordinate behind the module name; describe/2 and verbs/1 answer look, recon and choices for a tool and list every callable verb.'
+            technology 'Elixir GenServer / Anemos.Runtime.Module'
+        }
+
+        anemos_tools = component {
+            title 'LLMAgent.Anemos.Tools'
+            description 'Holds the policy and the coordinate behind each registered module name, registers every ad in LLMAgent.Tools.Discovery with the runtime and follows added, updated and removed ads. Stop it and every verb answers detached.'
+            technology 'Elixir GenServer'
+        }
+
+        anemos_events = component {
+            title 'LLMAgent.Anemos.Events'
+            description 'Subscribes to every topic and dispatches each substrate event into the runtime as an event named after its topic, with the topic as context path; tool arrivals and departures become TOOL_ADDED, TOOL_UPDATED, TOOL_REMOVED. A runtime does not hear its own emits; chains past the hop limit are cut and logged once.'
+            technology 'Elixir GenServer'
+        }
+
+        anemos_event = component {
+            title 'LLMAgent.Anemos.Event'
+            description 'EVENT, the module a rule emits through: the verb is the event name, the arguments its key-value pairs. It makes nothing happen on its own.'
+            technology 'Anemos.Runtime.Module'
+        }
+
+        anemos_channel = component {
+            title 'LLMAgent.Anemos.Channel'
+            description 'publish/2: an emit to channel(path) becomes a substrate event with the path as topic and the runtime as source, so consumers can tell a rule word from a tool word.'
+            technology 'Anemos.Channel'
+        }
+
+        anemos -[ipc]-> anemos_tools "Starts it; asks for the policy and coordinate behind a name on every verb"
+        anemos -[ipc]-> anemos_events "Starts it beside the tools process"
+        anemos_tools -[ipc]-> anemos_event "Registers EVENT with the runtime"
+        anemos_tools -[ipc]-> anemos_channel "Connects the channel to the runtime"
+        anemos_channel -[message]-> anemos_events "Own emits are recognised by source and not dispatched back"
+    }
+
+    llmagent.anemos_attachment.anemos -[ipc]-> llmagent.tool_substrate.dispatcher "Every verb call under the attachment policy"
+    llmagent.anemos_attachment.anemos -[ipc]-> llmagent.tool_substrate.discovery "find_all/1 for describe and verbs"
+    llmagent.anemos_attachment.anemos_tools -[ipc]-> llmagent.tool_substrate.discovery "subscribe/2 and find_all/1 to follow ads"
+    llmagent.anemos_attachment.anemos_events -[ipc]-> llmagent.tool_substrate.discovery "subscribe/2 for tool added, updated, removed"
+    llmagent.events -[message]-> llmagent.anemos_attachment.anemos_events "LLMAgent.EventBus broadcast of every topic"
+    llmagent.anemos_attachment.anemos_channel -[message]-> llmagent.events "LLMAgent.Events.emit/4 with the channel path as topic"
+}
+
+views {
+    view component_anemos of llmagent.anemos_attachment {
+        title 'Anemos Attachment — Components'
+        description 'How the substrate is reached from a rules runtime, under lib/llmagent/anemos/. Started by the embedding application next to its Anemos.Runtime.'
+        include llmagent.anemos_attachment, llmagent.anemos_attachment.anemos, llmagent.anemos_attachment.anemos_tools, llmagent.anemos_attachment.anemos_events, llmagent.anemos_attachment.anemos_event, llmagent.anemos_attachment.anemos_channel, llmagent.tool_substrate.dispatcher, llmagent.tool_substrate.discovery, llmagent.events
+    }
+}

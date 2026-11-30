@@ -26,6 +26,8 @@ cpn {
 }
 
 likec4 {
+  component-turn-codecs-as-built    arch/diagrams/component-turn-codecs-as-built.c4
+  component-anemos-as-built         arch/diagrams/component-anemos-as-built.c4
   context-llmagent-as-built         arch/diagrams/context-llmagent-as-built.c4
   container-llmagent-as-built       arch/diagrams/container-llmagent-as-built.c4
   component-agent-runtime-as-built  arch/diagrams/component-agent-runtime-as-built.c4
