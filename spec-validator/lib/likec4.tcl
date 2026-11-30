@@ -124,7 +124,7 @@ namespace eval ::sv::likec4 {
             }
 
             set kind ""; set name ""
-            if {[regexp {^(\w+)\s*=\s*(\w+)\s*\{} $t -> n1 k1] && $k1 in $known} {
+            if {[regexp {^(\w+)\s*=\s*(\w+)\s*\{} $t -> n1 k1]} {
                 set name $n1; set kind $k1
             } elseif {[regexp {^(\w+)\s+(\w+)\s*\{} $t -> k2 n2] && $k2 in $known} {
                 set name $n2; set kind $k2
@@ -172,5 +172,77 @@ namespace eval ::sv::likec4 {
             }
             incr i
         }
+    }
+
+    # Does $name resolve in $scope? A name resolves when it is a fqn in the
+    # workspace, or scope.name is, walking the scope up one segment at a
+    # time; `*` always resolves.
+    proc resolves {name scope fqns} {
+        if {$name eq "*" || [dict exists $fqns $name]} { return 1 }
+        set parts [split $scope "."]
+        while {[llength $parts] > 0} {
+            if {[dict exists $fqns "[join $parts .].$name"]} { return 1 }
+            set parts [lrange $parts 0 end-1]
+        }
+        return 0
+    }
+
+    # Semantic checks over the whole workspace. $diags is the manifest-key ->
+    # parse-result dict; $declared the union of kinds_in over the workspace.
+    # Returns a list of error strings, empty when clean.
+    proc check {diags declared} {
+        set errors [list]
+        set fqns [dict create]
+        set top [dict create]
+        set ekinds [dict get $declared element]
+        set rkinds [dict get $declared relationship]
+
+        dict for {dname diag} $diags {
+            foreach e [dict get $diag elements] {
+                set fqn [dict get $e fqn]
+                set file [dict get $e file]
+                dict set fqns $fqn 1
+                if {[dict get $e parent] eq ""} {
+                    if {[dict exists $top $fqn]} {
+                        lappend errors "duplicate top-level element '$fqn' ([dict get $top $fqn], $file)"
+                    } else {
+                        dict set top $fqn $file
+                    }
+                }
+                if {[dict get $e kind] ni $ekinds} {
+                    lappend errors "undeclared element kind '[dict get $e kind]' at $fqn ($file)"
+                }
+            }
+        }
+
+        dict for {dname diag} $diags {
+            foreach r [dict get $diag relationships] {
+                set file [dict get $r file]
+                set kind [dict get $r kind]
+                if {$kind ne "" && $kind ni $rkinds} {
+                    lappend errors "undeclared relationship kind '$kind' ($file)"
+                }
+                foreach end {source target} {
+                    set name [dict get $r $end]
+                    if {![resolves $name [dict get $r scope] $fqns]} {
+                        lappend errors "relationship end '$name' does not resolve ($file)"
+                    }
+                }
+            }
+            foreach v [dict get $diag views] {
+                set file [dict get $v file]
+                set vname [dict get $v name]
+                set of [dict get $v of]
+                if {$of ne "" && ![resolves $of "" $fqns]} {
+                    lappend errors "view $vname: '$of' does not resolve ($file)"
+                }
+                foreach inc [dict get $v includes] {
+                    if {![resolves $inc "" $fqns]} {
+                        lappend errors "view $vname: '$inc' does not resolve ($file)"
+                    }
+                }
+            }
+        }
+        return $errors
     }
 }

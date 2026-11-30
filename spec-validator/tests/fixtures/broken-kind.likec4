@@ -1,0 +1,7 @@
+model {
+  extend sentinel_integration {
+    silo_thing = silo {
+      title 'Silo'
+    }
+  }
+}

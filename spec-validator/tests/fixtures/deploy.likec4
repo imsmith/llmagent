@@ -1,0 +1,11 @@
+deployment {
+  h = host 'H' {
+    instanceOf sentinel_integration
+  }
+}
+
+views {
+  deployment view d {
+    include *
+  }
+}

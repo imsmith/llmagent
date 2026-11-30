@@ -89,4 +89,44 @@ test likec4-parse-with-passed-kinds "a file without specification parses when ki
     list [llength [dict get $p elements]] [dict get [lindex [dict get $p elements] 0] fqn]
 } -result {1 sentinel_integration.extra}
 
+proc load_ws {args} {
+    set diags [dict create]; set decl [dict create element {} relationship {} deploymentNode {}]
+    foreach f [list assignment.likec4 {*}$args] {
+        set p [file join $::fx $f]
+        dict for {k v} [::sv::likec4::kinds_in $p] { dict set decl $k [lsort -unique [concat [dict get $decl $k] $v]] }
+    }
+    foreach f [list assignment.likec4 {*}$args] {
+        dict set diags [file rootname $f] [::sv::likec4::parse [file join $::fx $f] [dict get $decl element]]
+    }
+    return [list $diags $decl]
+}
+
+test check-clean "assignment fixture passes every check" -body {
+    ::sv::likec4::check {*}[load_ws]
+} -result {}
+
+test check-undeclared-kind "undeclared element kind" -body {
+    ::sv::likec4::check {*}[load_ws broken-kind.likec4]
+} -match glob -result {*undeclared element kind 'silo'*}
+
+test check-duplicate-top-level "duplicate top-level element" -body {
+    ::sv::likec4::check {*}[load_ws broken-dup.likec4]
+} -match glob -result {*duplicate top-level element 'sentinel_integration'*}
+
+test check-dangling-relationship "dangling relationship end" -body {
+    ::sv::likec4::check {*}[load_ws broken-rel.likec4]
+} -match glob -result {*relationship end 'nowhere' does not resolve*}
+
+test check-dangling-view "view include does not resolve" -body {
+    ::sv::likec4::check {*}[load_ws broken-view.likec4]
+} -match glob -result {*view ctx: 'sentinel_integration.ghost' does not resolve*}
+
+test check-resolves-scoped-ends "ends inside extend resolve against the scope" -body {
+    ::sv::likec4::check {*}[load_ws scoped.likec4]
+} -result {}
+
+test check-skips-deployment-file "deployment-only file is not an error" -body {
+    ::sv::likec4::check {*}[load_ws deploy.likec4]
+} -result {}
+
 cleanupTests

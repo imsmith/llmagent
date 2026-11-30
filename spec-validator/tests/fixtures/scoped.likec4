@@ -1,0 +1,5 @@
+model {
+  extend sentinel_integration.ccf {
+    poller -> dcr
+  }
+}

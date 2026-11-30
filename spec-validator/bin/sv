@@ -173,6 +173,9 @@ namespace eval ::sv::cmd {
         } on error {msg} {
             lappend parse_errors $msg
         }
+        if {[llength $parse_errors] == 0} {
+            lappend parse_errors {*}[::sv::likec4::check $likec4_diags [likec4_declared $manifest $basedir]]
+        }
 
         if {[llength $parse_errors] > 0} {
             puts [::sv::report::pass_result "parse" "fail" $parse_errors]
@@ -181,6 +184,9 @@ namespace eval ::sv::cmd {
         }
         lappend results [list parse ok 0]
         puts [::sv::report::pass_result "parse" "ok" {}]
+        dict for {dname diag} $likec4_diags {
+            puts "         - likec4 $dname: [llength [dict get $diag elements]] elements, [llength [dict get $diag relationships]] relationships"
+        }
 
         if {[lsearch -exact $requested_passes "consistency"] == -1} {
             puts [::sv::report::summary $results]
