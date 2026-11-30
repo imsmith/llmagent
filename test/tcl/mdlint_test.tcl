@@ -189,7 +189,7 @@ proc issue_entries {text} {
 
 set prd [file join $root arch prd.md]
 set prd_sections {"Executive Summary" "Vocabulary" "Product Goals" "Functional Requirements"
-    "Non-Functional Requirements" "Data Models" "Action Models" "Acceptance Criteria"
+    "Non-Functional Requirements" "Data Models" "Action Models" "Diagrams" "Acceptance Criteria"
     "Open Questions" "Release Plan" "Sources"}
 set vocab_terms {Job Orchestrator Plan Scheduler Task Performer Tool Ad Kind Binding
     Policy Dispatcher Turn Codec Event "Tuple space" Agent Hub}

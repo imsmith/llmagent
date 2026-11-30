@@ -81,11 +81,11 @@ test likec4-parse-views "views with of and include lists" -body {
 } -result {2 {sentinel_integration sentinel_integration.auth_shim} sentinel_integration.auth_shim *}
 
 test likec4-parse-with-passed-kinds "a file without specification parses when kinds are passed" -body {
-    set tmp [file join [::tcltest::temporaryDirectory] nospec.likec4]
-    set fd [open $tmp w]
+    set fd [file tempfile tmp nospec.likec4]
     puts $fd "model {\n  extend sentinel_integration {\n    extra = container {\n      title 'Extra'\n    }\n  }\n}"
     close $fd
     set p [::sv::likec4::parse $tmp {system container component}]
+    file delete $tmp
     list [llength [dict get $p elements]] [dict get [lindex [dict get $p elements] 0] fqn]
 } -result {1 sentinel_integration.extra}
 
