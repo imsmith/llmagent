@@ -16,3 +16,22 @@ with the manifest, parse, consistency and coverage passes; the conformance
 and orphans passes bind implementation files to specs, which llmagent does
 not do. `make test-tcl` runs the validator's own tcltest suite through
 `test/tcl/spec_validator_suite.tcl`.
+
+## LikeC4 pass
+
+`lib/likec4.tcl` reads both element forms (`kind name {` and
+`name = kind {`), `extend` scopes, relationships with an optional `-[kind]->`
+and an optional label in either quote, and views. Element kinds are
+workspace-wide: every manifest-listed file's `specification {}` is scanned
+first and the union is passed to each parse. The parse pass then runs these
+checks, each a hard error:
+
+- every element kind and relationship kind used is declared;
+- top-level element names are unique across the workspace;
+- both ends of every relationship resolve, by full name or relative to the
+  enclosing scope;
+- every `view ... of X` and every `include` name resolves.
+
+A `deployment {}` block is not modelled; a deployment-only file lists with
+zero elements. The official `likec4` CLI is the reference this parser must
+agree with; it is read, not installed.

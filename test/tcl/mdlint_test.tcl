@@ -397,13 +397,13 @@ test prd-acceptance {every FR has a Given/when/then criterion; release rows veri
         if {$v eq "agento"} continue
         if {![file exists [file join $::root $v]]} { lappend problems "release row '$item' verified against missing $v" }
         if {![string match "lib/*" $v] && ![string match "docs/superpowers/specs/*" $v] && ![string match "arch/*" $v]} { lappend problems "release row '$item' verified against $v (not lib/, specs/ or arch/)" }
-        if {$item in {"Data models" "Action models" "Acceptance scenarios"}} {
+        if {$item in {"Data models" "Action models" "Acceptance scenarios" "Diagrams"}} {
             lappend spec_rows $item
             if {[string trim $status] ne "Done" || $v ne "arch/spec-manifest.tcl"} { lappend problems "release row '$item' must be Done, verified against arch/spec-manifest.tcl" }
         }
     }
     if {$rows < 8} { lappend problems "only $rows release rows" }
-    foreach want {"Data models" "Action models" "Acceptance scenarios"} { if {$want ni $spec_rows} { lappend problems "release row '$want' missing" } }
+    foreach want {"Data models" "Action models" "Acceptance scenarios" "Diagrams"} { if {$want ni $spec_rows} { lappend problems "release row '$want' missing" } }
     # A row citing an FR that an open ISSUES.md entry names may not say plain Done.
     set drift_ids {}
     foreach {t b} [issue_entries [slurp $::issues]] {
