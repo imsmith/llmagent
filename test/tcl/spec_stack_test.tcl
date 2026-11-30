@@ -63,6 +63,18 @@ test cpn-arc-typing-and-labels {variables keep their place type across a transit
     join $problems "\n"
 } -result {}
 
+test diagrams-name-every-module {every column-0 defmodule under lib/ is named in an as-built diagram} -body {
+    set text ""
+    foreach f [glob [file join $root arch diagrams *-as-built.c4]] { append text [slurp $f] }
+    set missing {}
+    foreach f [split [exec find [file join $root lib] -name *.ex] "\n"] {
+        foreach line [split [slurp $f] "\n"] {
+            if {[regexp {^defmodule ([A-Za-z0-9_.]+)} $line -> m] && [string first $m $text] < 0} { lappend missing $m }
+        }
+    }
+    lsort $missing
+} -result {}
+
 proc ::tcltest::cleanupTestsHook {} {
     if {$::tcltest::numTests(Failed) > 0} { exit 1 }
 }

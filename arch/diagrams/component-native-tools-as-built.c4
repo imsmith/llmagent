@@ -99,6 +99,6 @@ views {
     view component_native_tools of llmagent.native_tools {
         title 'Native Tools — Components'
         description 'The twelve modules listed in LLMAgent.Tools.Builtins, their coordinates, and the host facilities each drives.'
-        include *
+        include llmagent.native_tools, llmagent.native_tools.tool_bash, llmagent.native_tools.tool_crypto, llmagent.native_tools.tool_web, llmagent.native_tools.tool_dbus, llmagent.native_tools.tool_systemd, llmagent.native_tools.tool_udev, llmagent.native_tools.tool_inotify, llmagent.native_tools.inotify_watcher, llmagent.native_tools.tool_file, llmagent.native_tools.tool_net, llmagent.native_tools.tool_proc, llmagent.native_tools.tool_tuple_space, llmagent.native_tools.tool_agent, host_os, web, llmagent.tuple_space, llmagent.agent_runtime
     }
 }

@@ -1,0 +1,13 @@
+model {
+  extend sentinel_integration {
+    braced = container {
+      description 'opens a { brace'
+    }
+  }
+}
+
+views {
+  view v1 of sentinel_integration {
+    include sentinel_integration.ghost
+  }
+}

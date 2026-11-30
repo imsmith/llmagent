@@ -1,0 +1,5 @@
+model {
+  extend sentinel_integration {
+    auth_shim -[ipc]-> nowhere 'x'
+  }
+}

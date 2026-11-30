@@ -1,0 +1,50 @@
+// spec-validator/tests/fixtures/assignment.likec4
+specification {
+  element system {
+    style {
+      shape rectangle
+    }
+  }
+  element container
+  element component
+  relationship ipc
+}
+
+model {
+  sentinel_integration = system {
+    title 'Sentinel Integration'
+    description 'A model of the model.'
+
+    auth_shim = container {
+      title 'Auth Shim'
+
+      proxy = component {
+        title 'Function App Proxy'
+      }
+    }
+
+    ccf = container {
+      title 'CCF Connector'
+
+      poller = component {
+        title 'RestApiPoller'
+      }
+      dcr = component {
+        title 'Data Collection Rule'
+      }
+    }
+
+    auth_shim -[ipc]-> ccf 'sends data'
+  }
+
+  sentinel_integration.ccf -> sentinel_integration.auth_shim
+}
+
+views {
+  view ctx {
+    include sentinel_integration, sentinel_integration.auth_shim
+  }
+  view shim of sentinel_integration.auth_shim {
+    include *
+  }
+}

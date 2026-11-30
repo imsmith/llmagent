@@ -267,6 +267,16 @@ the Acceptance Criteria so every subsystem has an action model.
 - **event-log-and-bus** Spec: 2026-10-02-anemos-events-design.md; arch/durablelog-plan.md. FR-EVENT-2 through FR-EVENT-6. File: `arch/action-models/event-log-and-bus.cpn.tcl`
 - **supervision-and-ops** Spec: 2026-04-10-tuple-space-design.md; 2026-04-11-agent-orchestration-design.md; 2026-05-07-mdns-llm-discovery.md. FR-OPS-1, FR-OPS-2, FR-OPS-4, FR-OPS-5, FR-COORD-3, FR-AGENT-5. File: `arch/action-models/supervision-and-ops.cpn.tcl`
 
+## Diagrams
+
+LikeC4 under `arch/diagrams/`, listed in `arch/spec-manifest.tcl`. `make spec`
+parses every file and checks that kinds are declared, top-level names are
+unique, and every relationship end and view reference resolves. The Tcl
+validator is the checker; no upstream renderer is installed.
+
+- **As specified** This document drawn: one container per requirement group, every relationship labelled with the FR ids it realises. File: `arch/diagrams/llmagent-as-specified.c4`
+- **As built** The code drawn in its own names. `test/tcl/spec_stack_test.tcl` fails when a module under `lib/` is named in no as-built diagram; it does not catch a module renamed in code but still named in a diagram. Files: `arch/diagrams/*-as-built.c4`
+
 ## Acceptance Criteria
 
 One criterion per requirement, in the Vocabulary, each a Given/when/then
@@ -423,6 +433,7 @@ stale.
 | Data models | `docs/superpowers/specs/2026-11-26-spec-stack-design.md` | Done | `arch/spec-manifest.tcl` |
 | Action models | `docs/superpowers/specs/2026-11-26-spec-stack-design.md` | Done | `arch/spec-manifest.tcl` |
 | Acceptance scenarios | `docs/superpowers/specs/2026-11-26-spec-stack-design.md` | Done | `arch/spec-manifest.tcl` |
+| Diagrams | `docs/superpowers/specs/2026-11-26-diagram-refresh-design.md` | Done | `arch/spec-manifest.tcl` |
 
 ## Sources
 

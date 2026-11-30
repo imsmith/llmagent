@@ -51,6 +51,20 @@ namespace eval ::sv::cmd {
         return $mpath
     }
 
+    # Kinds declared across every manifest-listed LikeC4 file (workspace-wide, as LikeC4 itself resolves them).
+    proc likec4_declared {manifest basedir} {
+        set decl [dict create element {} relationship {} deploymentNode {}]
+        dict for {name path} [dict get $manifest likec4] {
+            set fullpath [file join $basedir $path]
+            if {[file exists $fullpath]} {
+                dict for {k v} [::sv::likec4::kinds_in $fullpath] {
+                    dict set decl $k [lsort -unique [concat [dict get $decl $k] $v]]
+                }
+            }
+        }
+        return $decl
+    }
+
     proc load_specs {manifest basedir} {
         set yang_mods [dict create]
         set cpn_nets [dict create]
@@ -75,10 +89,11 @@ namespace eval ::sv::cmd {
                 dict set gherkin_features $name [::sv::gherkin::parse $fullpath]
             }
         }
+        set likec4_kinds [dict get [likec4_declared $manifest $basedir] element]
         dict for {name path} [dict get $manifest likec4] {
             set fullpath [file join $basedir $path]
             if {[file exists $fullpath]} {
-                dict set likec4_diags $name [::sv::likec4::parse $fullpath]
+                dict set likec4_diags $name [::sv::likec4::parse $fullpath $likec4_kinds]
             }
         }
 
@@ -158,6 +173,9 @@ namespace eval ::sv::cmd {
         } on error {msg} {
             lappend parse_errors $msg
         }
+        if {[llength $parse_errors] == 0} {
+            lappend parse_errors {*}[::sv::likec4::check $likec4_diags [likec4_declared $manifest $basedir]]
+        }
 
         if {[llength $parse_errors] > 0} {
             puts [::sv::report::pass_result "parse" "fail" $parse_errors]
@@ -166,6 +184,9 @@ namespace eval ::sv::cmd {
         }
         lappend results [list parse ok 0]
         puts [::sv::report::pass_result "parse" "ok" {}]
+        dict for {dname diag} $likec4_diags {
+            puts "         - likec4 $dname: [llength [dict get $diag elements]] elements, [llength [dict get $diag relationships]] relationships"
+        }
 
         if {[lsearch -exact $requested_passes "consistency"] == -1} {
             puts [::sv::report::summary $results]

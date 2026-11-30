@@ -1,0 +1,13 @@
+model {
+  extend sentinel_integration {
+    inline = container 'Inline title' {
+      kid = component 'Kid' // trailing comment
+    }
+    bare = container
+    sentinel_integration.auth_shim -> inline 'x' 'tech' // note
+    ccf .ipc bare
+    auth_shim -[ipc]-> bare 'with body' {
+      technology 'http'
+    }
+  }
+}

@@ -25,8 +25,19 @@ cpn {
   supervision-and-ops             arch/action-models/supervision-and-ops.cpn.tcl
 }
 
-# Project 3 refreshes arch/diagrams/*.c4 and lists them here.
-likec4 {}
+likec4 {
+  component-turn-codecs-as-built    arch/diagrams/component-turn-codecs-as-built.c4
+  component-anemos-as-built         arch/diagrams/component-anemos-as-built.c4
+  context-llmagent-as-built         arch/diagrams/context-llmagent-as-built.c4
+  container-llmagent-as-built       arch/diagrams/container-llmagent-as-built.c4
+  component-agent-runtime-as-built  arch/diagrams/component-agent-runtime-as-built.c4
+  component-tool-substrate-as-built arch/diagrams/component-tool-substrate-as-built.c4
+  component-native-tools-as-built   arch/diagrams/component-native-tools-as-built.c4
+  component-tuple-space-as-built    arch/diagrams/component-tuple-space-as-built.c4
+  component-mcp-client-as-built     arch/diagrams/component-mcp-client-as-built.c4
+  deployment-llmagent-as-built      arch/diagrams/deployment-llmagent-as-built.c4
+  llmagent-as-specified             arch/diagrams/llmagent-as-specified.c4
+}
 
 gherkin {
   tool-substrate arch/features/tool-substrate.feature

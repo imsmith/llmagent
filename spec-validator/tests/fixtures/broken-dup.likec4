@@ -1,0 +1,5 @@
+model {
+  sentinel_integration = system {
+    title 'Again'
+  }
+}

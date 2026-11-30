@@ -33,13 +33,13 @@ model {
 
         discovery_adapters = container {
             title 'Discovery Adapters'
-            description 'Supervised Erlang ports wrapping external discovery shims. Each stdout line is decoded from EDN and turned into a register or expire call against the tool registry.'
+            description 'LLMAgent.Discovery.AdapterSupervisor starts one LLMAgent.Discovery.PortAdapter per configured shim as a supervised Erlang port. Each stdout line is decoded by LLMAgent.Discovery.Wire from EDN and turned into a register or expire call against the tool registry.'
             technology 'Elixir GenServer + Erlang Port + EDN'
         }
 
         events = container {
             title 'Events'
-            description 'Emission, in-memory log and DETS-backed durable log for all agent and tool activity, plus a Registry-backed pub/sub bus.'
+            description 'LLMAgent.Events emission, the in-memory LLMAgent.EventLog, the DETS-backed LLMAgent.DurableLog that restores agent history, and the Registry-backed LLMAgent.EventBus.'
             technology 'Elixir Agent / GenServer / Registry / DETS'
         }
 
@@ -51,8 +51,20 @@ model {
 
         utils = container {
             title 'Utils'
-            description 'Pluggable utility registry (LLMAgent.Utils) over the Encoder, Decoder, RequireBinary and Time modules, all implementing the LLMAgent.Util behaviour.'
+            description 'Pluggable utility registry (LLMAgent.Utils) over LLMAgent.Utils.Encoder, LLMAgent.Utils.Decoder, LLMAgent.Utils.RequireBinary and LLMAgent.Utils.Time, all implementing the LLMAgent.Util behaviour; plus LLMAgent.OSProcess, the escalating kill for port-spawned programs shared by the exec adapter and the discovery port adapter.'
             technology 'Elixir modules + :persistent_term'
+        }
+
+        turn_codecs = container {
+            title 'Turn and Codecs'
+            description 'The canonical generate request: LLMAgent.Turn, LLMAgent.Turn.Fold which reduces canonical stream events to the final message, LLMAgent.Codec.OpenAI (performer side), LLMAgent.Codec.Anthropic (client side) and LLMAgent.Codec.SSE for framing. Pure modules; no supervised child.'
+            technology 'Elixir modules'
+        }
+
+        anemos_attachment = container {
+            title 'Anemos Attachment'
+            description 'LLMAgent.Anemos registers every discovered tool as a rules-runtime module and answers describe and verbs; LLMAgent.Anemos.Tools holds the policy and coordinate behind each name; LLMAgent.Anemos.Events delivers substrate events into the runtime; LLMAgent.Anemos.Event and LLMAgent.Anemos.Channel carry the emit of a rule back onto the bus. Started by the embedding application, not LLMAgent.Application.'
+            technology 'Elixir Supervisor and GenServers over the anemos dep'
         }
 
         agent_runtime -[ipc]-> llm_client "Calls chat/2 under Task.Supervisor"
@@ -73,6 +85,16 @@ model {
         discovery_adapters -[ipc]-> tool_substrate "register/1, update/1 and unregister/1 on decoded shim lines"
 
         mcp_client -[message]-> events "Emits MCP connection and call events"
+
+        tool_substrate -[ipc]-> turn_codecs "The :openai_chat adapter encodes a LLMAgent.Turn with LLMAgent.Codec.OpenAI and decodes the SSE reply into canonical events"
+        tool_substrate -[ipc]-> utils "LLMAgent.Tool.Adapter.Exec reaps spawned programs through LLMAgent.OSProcess"
+        discovery_adapters -[ipc]-> utils "LLMAgent.Discovery.PortAdapter reaps a dead shim through LLMAgent.OSProcess"
+        native_tools -[ipc]-> utils "LLMAgent.Tools.Crypto encodes through LLMAgent.Utils.Encoder"
+        utils -[message]-> events "LLMAgent.Utils.RequireBinary records a missing binary on the EventLog and EventBus"
+        anemos_attachment -[ipc]-> tool_substrate "Every verb call goes through LLMAgent.Tool.Dispatcher under the attachment policy; describe and verbs read LLMAgent.Tools.Discovery"
+        events -[message]-> anemos_attachment "LLMAgent.Events broadcasts every topic to LLMAgent.Anemos.Events"
+        anemos_attachment -[message]-> events "LLMAgent.Anemos.Channel publishes the emit of a rule as a substrate event"
+        agent_runtime -[ipc]-> events "LLMAgent restores history from LLMAgent.DurableLog and records through LLMAgent.EventLog"
     }
 
     operator -[ipc]-> llmagent.agent_runtime "LLMAgent.prompt/2"
@@ -92,7 +114,7 @@ model {
 views {
     view container_llmagent of llmagent {
         title 'LLMAgent — Containers'
-        description 'The nine module groupings that make up the OTP application, matching the children started in LLMAgent.Application.start/2.'
-        include *
+        description 'The eleven module groupings that make up the OTP application. Nine match children started in LLMAgent.Application.start/2; Turn and Codecs and the Anemos Attachment are libraries with no supervised child of their own.'
+        include llmagent, llmagent.agent_runtime, llmagent.tool_substrate, llmagent.native_tools, llmagent.tuple_space, llmagent.mcp_client, llmagent.discovery_adapters, llmagent.events, llmagent.llm_client, llmagent.utils, llmagent.turn_codecs, llmagent.anemos_attachment
     }
 }

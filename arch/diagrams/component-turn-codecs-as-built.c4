@@ -1,0 +1,51 @@
+model {
+    extend llmagent.turn_codecs {
+
+        turn = component {
+            title 'LLMAgent.Turn'
+            description 'The canonical generate request: model, system blocks, messages with roles and typed content blocks, tool definitions, tool choice, sampling parameters, a stream flag, and an extra map at every level for fields the canonical model has no word for. Defines the canonical stream event type.'
+            technology 'Elixir struct'
+        }
+
+        fold = component {
+            title 'LLMAgent.Turn.Fold'
+            description 'new/0, step/2, result/1: reduces a stream of canonical events to the final assistant message, so a streamed turn and its non-streaming form cannot disagree.'
+            technology 'Elixir Module'
+        }
+
+        codec_openai = component {
+            title 'LLMAgent.Codec.OpenAI'
+            description 'Performer side. encode_request/2 renders a Turn as an OpenAI Chat Completions request; stream_decoder/0, decode_stream/2 and finish_stream/1 turn the SSE reply into canonical events; decode_response/1 handles the non-streaming body. Pure functions.'
+            technology 'Elixir Module'
+        }
+
+        codec_anthropic = component {
+            title 'LLMAgent.Codec.Anthropic'
+            description 'Client side, used by the hub in ../agento. decode_request/1 reads an Anthropic Messages request into a Turn; stream_encoder/1, encode_stream/2, encode_response/1 and encode_error/2 render canonical events as the SSE stream that client expects. Pure apart from message-id generation.'
+            technology 'Elixir Module'
+        }
+
+        codec_sse = component {
+            title 'LLMAgent.Codec.SSE'
+            description 'new/0 and feed/2: splits a byte stream into Server-Sent Events frames across chunk boundaries, keeping the unfinished tail in its state.'
+            technology 'Elixir Module'
+        }
+
+        codec_openai -[ipc]-> turn "Encodes from and decodes into the canonical struct and events"
+        codec_anthropic -[ipc]-> turn "Decodes into and encodes from the canonical struct and events"
+        codec_openai -[ipc]-> codec_sse "feed/2 on every network chunk of a streamed reply"
+        codec_anthropic -[ipc]-> fold "Folds events for the non-streaming response"
+        fold -[ipc]-> turn "Consumes canonical events"
+    }
+
+    llmagent.tool_substrate.adapter_openai_chat -[ipc]-> llmagent.turn_codecs.codec_openai "encode_request/2, stream_decoder/0, decode_stream/2, finish_stream/1"
+    llmagent.tool_substrate.adapter_openai_chat -[ipc]-> llmagent.turn_codecs.fold "Folds the streamed events to the final message"
+}
+
+views {
+    view component_turn_codecs of llmagent.turn_codecs {
+        title 'Turn and Codecs — Components'
+        description 'The canonical turn and its two wire codecs under lib/llmagent/turn/ and lib/llmagent/codec/. Nothing here is a process.'
+        include llmagent.turn_codecs, llmagent.turn_codecs.turn, llmagent.turn_codecs.fold, llmagent.turn_codecs.codec_openai, llmagent.turn_codecs.codec_anthropic, llmagent.turn_codecs.codec_sse, llmagent.tool_substrate.adapter_openai_chat
+    }
+}

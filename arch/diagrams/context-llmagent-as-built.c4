@@ -38,7 +38,7 @@ model {
 
     llm_endpoint = system {
         title 'OpenAI-compatible chat endpoint'
-        description 'External chat-completions server. Default api_host is http://localhost:11434/v1 (Ollama); LAN llama.cpp servers are also reached this way once discovered.'
+        description 'External chat-completions server. Default api_host is http://localhost:11434/v1 (Ollama); LAN llama.cpp servers are also reached this way once discovered. LLMAgent.Codec.OpenAI encodes the canonical LLMAgent.Turn onto this wire; LLMAgent.Codec.Anthropic speaks the Anthropic Messages wire client-side for the hub in ../agento.'
         technology 'HTTP / JSON'
     }
 
@@ -52,6 +52,18 @@ model {
         title 'Discovery shim'
         description 'External executable spawned as an Erlang port. Configured in config/runtime.exs as tclsh priv/discovery/avahi-llama.tcl; emits one EDN map per line on stdout.'
         technology 'External process / EDN on stdout'
+    }
+
+    bin_watch_shim = system {
+        title 'bin-watch shim'
+        description 'Second discovery shim, configured in config/runtime.exs as tclsh priv/discovery/bin-watch.tcl. Watches directories of executables and emits one EDN register or expire record per line; reads source only, never runs a tool.'
+        technology 'External process / EDN on stdout'
+    }
+
+    anemos_runtime = system {
+        title 'Anemos'
+        description 'Rules runtime pulled in as a git dep (imsmith/anemos). LLMAgent.Anemos registers every discovered tool as an Anemos module and LLMAgent.Anemos.Events delivers every substrate event into it.'
+        technology 'Elixir library'
     }
 
     host_os = system {
@@ -68,7 +80,7 @@ model {
 
     llmagent = system {
         title 'LLMAgent'
-        description 'Agent orchestration runtime: supervised agent GenServers, a coordinate-addressed tool substrate with policy-gated dispatch, a Linda tuple space, an MCP client, and an event log.'
+        description 'Agent orchestration runtime: supervised agent GenServers, a coordinate-addressed tool substrate with policy-gated dispatch, a canonical Turn with Anthropic and OpenAI codecs, an Anemos attachment, a Linda tuple space, an MCP client, and in-memory and durable event logs.'
         technology 'Elixir OTP application (:LLMAgent, v0.3.0)'
     }
 
@@ -78,6 +90,8 @@ model {
     llmagent -[http]-> llm_endpoint "POST {api_host}/chat/completions"
     llmagent -[rpc]-> mcp_server "initialize, tools/list, tools/call"
     llmagent -[message]-> discovery_shim "Spawns as a port; reads EDN register/expire lines"
+    llmagent -[message]-> bin_watch_shim "Spawns as a port; reads EDN register/expire lines for local executables"
+    llmagent -[ipc]-> anemos_runtime "Registers tool modules and dispatches events into the runtime"
     llmagent -[ipc]-> host_os "Runs shell, systemd, D-Bus, udev, inotify and filesystem operations"
     llmagent -[http]-> web "GET / POST via LLMAgent.Tools.Web"
 }
@@ -86,6 +100,6 @@ views {
     view context_llmagent {
         title 'LLMAgent — System Context'
         description 'LLMAgent and the actors and external systems it actually talks to, derived from mix.exs deps, config/runtime.exs and the tool modules.'
-        include *
+        include operator, agento, comn, anemos_runtime, llm_endpoint, mcp_server, discovery_shim, bin_watch_shim, host_os, web, llmagent
     }
 }

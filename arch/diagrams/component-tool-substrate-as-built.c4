@@ -87,7 +87,7 @@ model {
 
         bindings = component {
             title 'LLMAgent.Tool.Bindings'
-            description 'persistent_term registry mapping binding-kind atoms to adapter modules. Seeded with :module and :openai_chat.'
+            description 'persistent_term registry mapping binding-kind atoms to adapter modules. Seeded with :module, :openai_chat and :exec.'
             technology 'Elixir Module + :persistent_term'
         }
 
@@ -107,6 +107,12 @@ model {
             title 'LLMAgent.Tool.Adapter.OpenAIChat'
             description 'Adapter bridging the :generate kind to an OpenAI-compatible endpoint. Payload is %{api_host:, model:}; supports the "chat" action only.'
             technology 'Elixir Module'
+        }
+
+        adapter_exec = component {
+            title 'LLMAgent.Tool.Adapter.Exec'
+            description 'Adapter for :exec bindings, the local executables advertised by priv/discovery/bin-watch.tcl. act/5 spawns argv directly with no shell and refuses on the signals of the tool itself: an action other than run, an arity mismatch, a system-wide blast radius, or an unknown arity from incomplete extraction.'
+            technology 'Elixir Module / Erlang port'
         }
 
         builtins = component {
@@ -141,8 +147,10 @@ model {
 
         bindings -[ipc]-> adapter_module "Registers :module"
         bindings -[ipc]-> adapter_openai_chat "Registers :openai_chat"
+        bindings -[ipc]-> adapter_exec "Registers :exec"
         adapter_module -[ipc]-> adapter_behaviour "Implements"
         adapter_openai_chat -[ipc]-> adapter_behaviour "Implements"
+        adapter_exec -[ipc]-> adapter_behaviour "Implements"
 
         builtins -[ipc]-> discovery "register/1 for each built-in ad at boot"
         toolad -[ipc]-> tool_behaviour "Returned by the ad/0 callback"
@@ -156,12 +164,13 @@ model {
     llmagent.agent_runtime -[ipc]-> llmagent.tool_substrate.dispatcher "Every tool call from the agent loop"
     llmagent.discovery_adapters -[ipc]-> llmagent.tool_substrate.discovery "register, update and unregister from shim output"
     llmagent.mcp_client -[ipc]-> llmagent.tool_substrate.tools_registry "Registers a proxy per remote MCP tool"
+    llmagent.tool_substrate.adapter_exec -[ipc]-> llmagent.utils "LLMAgent.OSProcess.reap/2 signals the spawned program when the port closes"
 }
 
 views {
     view component_tool_substrate of llmagent.tool_substrate {
         title 'Tool Substrate — Components'
         description 'The ad/query/kind/binding/policy machinery and the dispatch pipeline that joins them, as implemented under lib/llmagent/tool/ and lib/llmagent/tools/.'
-        include *
+        include llmagent.tool_substrate, llmagent.tool_substrate.tool_behaviour, llmagent.tool_substrate.toolad, llmagent.tool_substrate.toolquery, llmagent.tool_substrate.discovery, llmagent.tool_substrate.dispatcher, llmagent.tool_substrate.policy, llmagent.tool_substrate.kinds, llmagent.tool_substrate.kind_query, llmagent.tool_substrate.kind_action, llmagent.tool_substrate.kind_stream, llmagent.tool_substrate.kind_compute, llmagent.tool_substrate.kind_coordinate, llmagent.tool_substrate.kind_spawn, llmagent.tool_substrate.kind_generate, llmagent.tool_substrate.bindings, llmagent.tool_substrate.adapter_behaviour, llmagent.tool_substrate.adapter_module, llmagent.tool_substrate.adapter_openai_chat, llmagent.tool_substrate.adapter_exec, llmagent.tool_substrate.builtins, llmagent.tool_substrate.tools_registry, llmagent.native_tools, llmagent.llm_client, llmagent.tuple_space, llmagent.events, llmagent.agent_runtime, llmagent.discovery_adapters, llmagent.mcp_client, llmagent.utils
     }
 }
