@@ -147,4 +147,15 @@ test blast-radius-still-distinguishes {the read-only signal survives in blast_ra
     string match "*:scope :none*" [blast_radius $harmless]
 } -result 1
 
+# ---------------------------------------------------------------------------
+# Binaries — a compiled executable is not a script and must not be read as one
+# ---------------------------------------------------------------------------
+
+test binary-is-unreadable {an ELF image is reported unreadable, not tokenized} -body {
+    # Real ELF prefix plus a `~garbage` token, which is what made `file tail`
+    # attempt a home-directory lookup on ~/bin/fj.
+    set facts [facts_for fakeelf "\x7fELF\x02\x01\x01\x00\x00\x00 ~3\x00\xe5\xd6 P~3\n"]
+    dict exists $facts unreadable
+} -result 1
+
 cleanupTests

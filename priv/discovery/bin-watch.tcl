@@ -606,6 +606,14 @@ proc interrogate {path} {
         return $facts
     }
 
+    # A compiled executable is not a script. Reading machine code as source
+    # produces garbage tokens, and `file tail` on one beginning with `~`
+    # attempts a home-directory lookup. Text never contains NUL.
+    if {[string first "\x00" $src] >= 0} {
+        dict set facts unreadable 1
+        return $facts
+    }
+
     set lines [split $src "\n"]
     set first [lindex $lines 0]
 
